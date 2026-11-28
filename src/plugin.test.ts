@@ -26,6 +26,8 @@ import {
 } from 'vitest';
 
 import { CheckEmailsCommandHandler } from './command-handlers/check-emails-command-handler.ts';
+import { ImportEmailFilesCommandHandler } from './command-handlers/import-email-files-command-handler.ts';
+import { ImportEmailFilesFromDeviceCommandHandler } from './command-handlers/import-email-files-from-device-command-handler.ts';
 import { RedownloadAllEmailsCommandHandler } from './command-handlers/redownload-all-emails-command-handler.ts';
 import { RedownloadRecentEmailsCommandHandler } from './command-handlers/redownload-recent-emails-command-handler.ts';
 import { TestConnectionCommandHandler } from './command-handlers/test-connection-command-handler.ts';
@@ -330,10 +332,12 @@ describe('Plugin', () => {
       const plugin = new Plugin(app, manifest);
       await plugin.onload();
 
-      // The base separately auto-registers its own handler, so assert the plugin's own registration by its six
+      // The base separately auto-registers its own handler, so assert the plugin's own registration by its nine
       // handlers rather than the total call count.
       expect(buildPluginCommandHandlers()).toStrictEqual([
         expect.any(CheckEmailsCommandHandler),
+        expect.any(ImportEmailFilesCommandHandler),
+        expect.any(ImportEmailFilesFromDeviceCommandHandler),
         expect.any(OpenBugReportCommandHandler),
         expect.any(OpenDemoVaultCommandHandler),
         expect.any(OpenSettingsCommandHandler),

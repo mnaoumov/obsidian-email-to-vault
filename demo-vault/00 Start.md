@@ -41,3 +41,4 @@ That is the whole loop. [01 Create a mailbox](<./01 Create a mailbox.md>) walks 
 - [03 Email notes and commands](<./03 Email notes and commands.md>)
 - [04 Settings](<./04 Settings.md>)
 - [05 Privacy and data handling](<./05 Privacy and data handling.md>)
+- [06 Import email files](<./06 Import email files.md>)

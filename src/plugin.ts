@@ -8,12 +8,15 @@ import { PluginBase } from '@mnaoumov/obsidian-lib/plugin/plugin';
 import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
 
 import { CheckEmailsCommandHandler } from './command-handlers/check-emails-command-handler.ts';
+import { ImportEmailFilesCommandHandler } from './command-handlers/import-email-files-command-handler.ts';
+import { ImportEmailFilesFromDeviceCommandHandler } from './command-handlers/import-email-files-from-device-command-handler.ts';
 import { RedownloadAllEmailsCommandHandler } from './command-handlers/redownload-all-emails-command-handler.ts';
 import { RedownloadRecentEmailsCommandHandler } from './command-handlers/redownload-recent-emails-command-handler.ts';
 import { TestConnectionCommandHandler } from './command-handlers/test-connection-command-handler.ts';
 import { EmailCheckStatusBarComponent } from './email-check-status-bar-component.ts';
 import { EmailCheckerComponent } from './email-checker.ts';
 import { EmailNoteCreator } from './email-note-creator.ts';
+import { EmlImporter } from './eml-importer.ts';
 import { PluginSettingsComponent } from './plugin-settings-component.ts';
 import { PluginSettingsTab } from './plugin-settings-tab.ts';
 import { PluginSettings } from './plugin-settings.ts';
@@ -72,6 +75,11 @@ export class Plugin extends PluginBase {
         pluginSettingsComponent
       })
     );
+    const emlImporter = new EmlImporter({
+      app: this.app,
+      pluginNoticeComponent: this.pluginNoticeComponent,
+      pluginSettingsComponent
+    });
     const pluginSettingsTab = new PluginSettingsTab({
       emailChecker,
       emailProviderManager,
@@ -89,6 +97,8 @@ export class Plugin extends PluginBase {
     this.addChild(new TemplatesLanguageComponent({ language: TOKENIZED_STRING_LANGUAGE }));
     await this.commandHandlerComponent.registerCommandHandlers(() => [
       new CheckEmailsCommandHandler(emailChecker),
+      new ImportEmailFilesCommandHandler(emlImporter),
+      new ImportEmailFilesFromDeviceCommandHandler(emlImporter),
       new OpenBugReportCommandHandler({
         app: this.app,
         gitHubRepo: 'mnaoumov/obsidian-email-to-vault',

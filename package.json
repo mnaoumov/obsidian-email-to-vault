@@ -76,6 +76,7 @@
     "obsidian": "^1.14.4",
     "obsidian-integration-testing": "^17.9.0",
     "obsidian-test-mocks": "^7.2.3",
+    "postal-mime": "^4.2.1",
     "sharp": "^0.35.5",
     "vitest": "^5.1.0",
     "zod": "^4.6.7"
