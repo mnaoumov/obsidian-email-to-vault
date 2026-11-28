@@ -22,3 +22,8 @@
     }
   }
 }
+
+// The picker behind the `Import email files from this device` command: only its dialog is ever seen.
+.email-to-vault-file-picker {
+  display: none;
+}

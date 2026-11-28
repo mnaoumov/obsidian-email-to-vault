@@ -1,4 +1,5 @@
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
+import type { TFile } from 'obsidian';
 
 import { getOsAndObsidianUnsafePathCharsRegExp } from '@mnaoumov/obsidian-lib/validation';
 import { extractDefaultExportInterop } from '@mnaoumov/typescript-lib/object-utils';
@@ -82,6 +83,12 @@ interface EmailNoteCreatorConstructorParams {
   readonly pluginSettingsComponent: PluginSettingsComponent;
 }
 
+interface EmailNoteCreatorSaveOriginalEmailParams {
+  readonly messageId: string;
+  readonly notePath: string;
+  readonly originalEmailFile: TFile | undefined;
+}
+
 export class EmailNoteCreator {
   private readonly app: App;
   private readonly emailProvider: EmailProvider;
@@ -95,7 +102,15 @@ export class EmailNoteCreator {
     this.pluginSettingsComponent = params.pluginSettingsComponent;
   }
 
-  public async saveEmailAsNote(message: EmailMessageSummary): Promise<void> {
+  /**
+   * Saves one email as a note, with its attachments.
+   *
+   * @param message - The email to save.
+   * @param originalEmailFile - The `.eml` file already in the vault that the email was read from. With "Save
+   * original email" on, the note links that file rather than saving a second copy of it.
+   * @returns The note created.
+   */
+  public async saveEmailAsNote(message: EmailMessageSummary, originalEmailFile?: TFile): Promise<TFile> {
     const fullMessage = await this.emailProvider.getMessage(message.id);
     const emailData = await this.extractEmailData(fullMessage);
     const basePath = fillTemplate({ emailData, isPathTemplate: true, template: this.pluginSettingsComponent.settings.emailNotePathTemplate });
@@ -105,7 +120,7 @@ export class EmailNoteCreator {
     emailData.body = replaceInlineAttachmentRefs(emailData.body, savedAttachments);
 
     const template = this.pluginSettingsComponent.settings.emailNoteTemplate;
-    emailData.originalEmailLink = await this.saveOriginalEmail(fullMessage.id, filePath);
+    emailData.originalEmailLink = await this.saveOriginalEmail({ messageId: fullMessage.id, notePath: filePath, originalEmailFile });
     // A template that does not place the link itself still gets it, at the top of the attachments.
     const shouldListOriginalEmailInAttachments = !!emailData.originalEmailLink && !ORIGINAL_EMAIL_TOKEN_PATTERN.test(template);
     emailData.attachmentsString = shouldListOriginalEmailInAttachments
@@ -115,7 +130,7 @@ export class EmailNoteCreator {
     const content = fillTemplate({ emailData, template });
 
     await this.ensureFolderExists(filePath);
-    await this.app.vault.create(filePath, content);
+    return await this.app.vault.create(filePath, content);
   }
 
   private async downloadAttachments(fullMessage: EmailMessageFull, notePath: string): Promise<DownloadAttachmentsResult> {
@@ -191,9 +206,14 @@ export class EmailNoteCreator {
     return data;
   }
 
-  private async saveOriginalEmail(messageId: string, notePath: string): Promise<string> {
+  private async saveOriginalEmail(params: EmailNoteCreatorSaveOriginalEmailParams): Promise<string> {
+    const { messageId, notePath, originalEmailFile } = params;
     if (!this.pluginSettingsComponent.settings.shouldSaveOriginalEmail) {
       return '';
+    }
+
+    if (originalEmailFile) {
+      return this.app.fileManager.generateMarkdownLink(originalEmailFile, notePath);
     }
 
     const source = await this.emailProvider.downloadMessageSource(messageId);
