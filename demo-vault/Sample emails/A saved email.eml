@@ -1,0 +1,20 @@
+From: "Email to Vault demo" <demo@example.com>
+To: you@example.com
+Subject: A saved email, imported
+Date: Sat, 28 Nov 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="demo-boundary"
+
+--demo-boundary
+Content-Type: text/html; charset=utf-8
+
+<p>This message was never fetched from a mailbox. It was saved as an <code>.eml</code> file and imported.</p>
+<p>It became a note through the same path and body templates as fetched mail, and its attachment came with it.</p>
+--demo-boundary
+Content-Type: text/plain; charset=utf-8
+Content-Disposition: attachment; filename="packing-list.txt"
+
+Passport
+Charger
+Umbrella
+--demo-boundary--
