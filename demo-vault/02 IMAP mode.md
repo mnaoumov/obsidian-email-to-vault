@@ -85,10 +85,12 @@ await require('/demoSetup.ts').useMailTmProvider(app);
    - **Email password**
      - your password. For Gmail with 2FA, create an [App password](https://myaccount.google.com/apppasswords) rather than using your account password.
 4. Optionally enable **Delete seen emails** to remove each message from the server once it has been saved, or set **Archive mailbox** to a folder that already exists, such as `Archive`, to move each message there instead. With an archive mailbox, every email in **Mailbox** is imported, read or not, and keeps its read state when it moves, so point **Mailbox** at a folder you file mail into rather than at a full inbox.
-5. Run a fetch command (see [03 Email notes and commands](<./03 Email notes and commands.md>)) or wait for the automatic check. Matching emails become notes in your vault.
+5. Leave **Watch for new mail** on to have new mail saved within seconds of arriving: the plugin keeps one connection open on **Mailbox** and imports as soon as the server announces a new message (IMAP IDLE). Turn it off to rely on the automatic check alone.
+6. Run a fetch command (see [03 Email notes and commands](<./03 Email notes and commands.md>)) or wait for the automatic check. Matching emails become notes in your vault.
 
 ## Notes
 
 - A live connection to your mail server is required; if the plugin cannot reach the server or the credentials are wrong, the fetch fails with a notice and no notes are created.
+- With **Watch for new mail** on, the automatic check still runs on its interval, and catches anything that arrived while the watching connection was down. A dropped connection is reopened by itself, after a growing delay; a rejected login stops the watching until a connection setting is changed, so a wrong password is not retried over and over.
 - Your password never leaves your machine except to authenticate with your own mail server.
 - Fine-tune how notes are named and formatted in [03 Email notes and commands](<./03 Email notes and commands.md>) and [04 Settings](<./04 Settings.md>).
