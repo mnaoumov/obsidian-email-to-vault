@@ -1,7 +1,10 @@
 import type { App } from 'obsidian';
 
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
-import { noopAsync } from '@mnaoumov/typescript-lib/function';
+import {
+  noop,
+  noopAsync
+} from '@mnaoumov/typescript-lib/function';
 
 import type { PluginSettingsComponent } from '../../plugin-settings-component.ts';
 import type {
@@ -234,6 +237,11 @@ export class MailTmProviderComponent extends ComponentEx implements EmailProvide
     });
 
     return token !== null;
+  }
+
+  // Mail.tm offers no push this plugin uses, so new mail arrives through the scheduled check only.
+  public watchNewMessages(): () => void {
+    return noop;
   }
 
   private async createAccount(params: MailTmProviderComponentCreateAccountParams): Promise<void> {

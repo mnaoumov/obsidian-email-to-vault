@@ -31,9 +31,11 @@ export class EmailProviderManagerComponent extends ComponentEx implements EmailP
   private activeProvider: ComponentEx & EmailProvider | null = null;
   private readonly app: App;
   private readonly mailTmDomainManager: MailTmDomainManager;
+  private readonly newMessagesHandlers = new Set<() => void>();
   private readonly pluginId: string;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
+  private stopActiveProviderWatchHandler: (() => void) | null = null;
 
   public constructor(params: EmailProviderManagerComponentConstructorParams) {
     super();
@@ -95,8 +97,24 @@ export class EmailProviderManagerComponent extends ComponentEx implements EmailP
     return this.getActiveProvider().testConnection();
   }
 
+  /**
+   * Calls the handler when the active provider announces new mail, following the provider across a switch.
+   *
+   * @param onNewMessages - The handler.
+   * @returns A function that stops the calls.
+   */
+  public watchNewMessages(onNewMessages: () => void): () => void {
+    this.newMessagesHandlers.add(onNewMessages);
+    this.watchActiveProvider();
+    return () => {
+      this.newMessagesHandlers.delete(onNewMessages);
+      this.watchActiveProvider();
+    };
+  }
+
   private activateProvider(type: EmailProviderType): void {
     if (this.activeProvider) {
+      this.stopActiveProviderWatch();
       this.removeChild(this.activeProvider);
       this.activeProvider = null;
     }
@@ -129,6 +147,7 @@ export class EmailProviderManagerComponent extends ComponentEx implements EmailP
       }
         /* v8 ignore stop */
     }
+    this.watchActiveProvider();
   }
 
   private getActiveProvider(): EmailProvider {
@@ -136,5 +155,22 @@ export class EmailProviderManagerComponent extends ComponentEx implements EmailP
       throw new Error('No active email provider');
     }
     return this.activeProvider;
+  }
+
+  private stopActiveProviderWatch(): void {
+    this.stopActiveProviderWatchHandler?.();
+    this.stopActiveProviderWatchHandler = null;
+  }
+
+  private watchActiveProvider(): void {
+    this.stopActiveProviderWatch();
+    if (!this.activeProvider || this.newMessagesHandlers.size === 0) {
+      return;
+    }
+    this.stopActiveProviderWatchHandler = this.activeProvider.watchNewMessages(() => {
+      for (const handler of this.newMessagesHandlers) {
+        handler();
+      }
+    });
   }
 }

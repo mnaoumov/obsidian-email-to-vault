@@ -146,6 +146,14 @@ describe('EmlFileEmailProvider', () => {
     await expect(provider.markMessageAsSeen()).rejects.toThrow('An email read from an .eml file cannot be marked as seen: it is on no server.');
     await expect(provider.testConnection()).rejects.toThrow('An email read from an .eml file has no connection to test: it is on no server.');
   });
+
+  it('should return a watch stop function that does nothing, since a saved file gets no new mail', async () => {
+    const provider = await parse(PLAIN_EML);
+
+    const stop = provider.watchNewMessages();
+
+    expect(stop).not.toThrow();
+  });
 });
 
 async function parse(eml: string): Promise<EmlFileEmailProvider> {

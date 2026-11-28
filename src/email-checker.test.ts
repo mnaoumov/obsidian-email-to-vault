@@ -37,7 +37,8 @@ const mockShowNotice = vi.fn();
 
 vi.stubGlobal('window', {
   clearInterval: vi.fn(),
-  setInterval: vi.fn(() => 0)
+  setInterval: vi.fn(() => 0),
+  setTimeout: (callback: () => void, delay: number): number => Number(setTimeout(callback, delay))
 });
 
 interface CreateArchiveCheckerResult {
@@ -58,6 +59,7 @@ interface MockEmailProviderOverrides {
   readonly getMessages?: EmailProvider['getMessages'];
   readonly markMessageAsSeen?: EmailProvider['markMessageAsSeen'];
   readonly testConnection?: EmailProvider['testConnection'];
+  readonly watchNewMessages?: EmailProvider['watchNewMessages'];
 }
 
 interface MockPluginSettingsComponentOverrides {
@@ -80,7 +82,8 @@ function createMockEmailProvider(overrides?: MockEmailProviderOverrides): EmailP
       return [];
     }),
     markMessageAsSeen: overrides?.markMessageAsSeen ?? vi.fn(),
-    testConnection: overrides?.testConnection ?? vi.fn(async () => noopAsync())
+    testConnection: overrides?.testConnection ?? vi.fn(async () => noopAsync()),
+    watchNewMessages: overrides?.watchNewMessages ?? vi.fn(() => noop)
   });
 }
 
@@ -117,6 +120,7 @@ function createMockPluginSettingsComponent(overrides?: MockPluginSettingsCompone
     on: vi.fn((_name: string, callback: (...$arguments: unknown[]) => unknown) => {
       saveSettingsCallback = castTo<SaveSettingsCallback>(callback);
       return strictProxy<AsyncEventRef>({
+        asyncEventSource: { offref: vi.fn() },
         callback: vi.fn()
       });
     }) as PluginSettingsComponent['on'],
@@ -1523,6 +1527,164 @@ describe('EmailChecker', () => {
       await tick();
 
       expect(checker.getStatus().nextCheckAt).toEqual(new Date(NOW.getTime() + 1000 + TEN_MINUTES_IN_MILLISECONDS));
+    });
+  });
+
+  describe('new mail announced by the provider', () => {
+    interface PushChecker {
+      readonly checker: EmailCheckerComponent;
+      readonly getMessages: ReturnType<typeof vi.fn<EmailProvider['getMessages']>>;
+      readonly push: () => void;
+      readonly releaseGetMessages: () => void;
+      readonly stopWatch: ReturnType<typeof vi.fn>;
+      readonly tick: () => void;
+    }
+
+    function createPushChecker(getMessagesImpl?: EmailProvider['getMessages']): PushChecker {
+      let tickCallback: (() => void) | null = null;
+      vi.stubGlobal('window', {
+        clearInterval: vi.fn(),
+        setInterval: vi.fn((callback: () => void) => {
+          tickCallback = callback;
+          return 1;
+        }),
+        setTimeout: (callback: () => void, delay: number): number => Number(setTimeout(callback, delay))
+      });
+
+      const releases: (() => void)[] = [];
+      const getMessages = vi.fn<EmailProvider['getMessages']>(
+        getMessagesImpl ?? (async (): Promise<EmailMessageSummary[]> =>
+          new Promise<EmailMessageSummary[]>((resolve) => {
+            releases.push(() => {
+              resolve([]);
+            });
+          }))
+      );
+      let onNewMessages: (() => void) | null = null;
+      const stopWatch = vi.fn();
+      const { pluginSettingsComponent } = createMockPluginSettingsComponent();
+      const checker = new EmailCheckerComponent({
+        emailNoteCreator: createMockNoteCreator(),
+        emailProvider: createMockEmailProvider({
+          getMessages,
+          watchNewMessages: vi.fn((handler: () => void) => {
+            onNewMessages = handler;
+            return stopWatch;
+          })
+        }),
+        pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
+        pluginSettingsComponent
+      });
+      checker.load();
+
+      return {
+        checker,
+        getMessages,
+        push(): void {
+          if (!onNewMessages) {
+            throw new Error('The checker did not subscribe');
+          }
+          onNewMessages();
+        },
+        releaseGetMessages(): void {
+          releases.shift()?.();
+        },
+        stopWatch,
+        tick(): void {
+          if (!tickCallback) {
+            throw new Error('No interval was scheduled');
+          }
+          tickCallback();
+        }
+      };
+    }
+
+    async function settle(): Promise<void> {
+      const SETTLE_ROUNDS = 5;
+      for (let index = 0; index < SETTLE_ROUNDS; index++) {
+        await setImmediate();
+      }
+      // The deferred check waits on a zero-delay timer, which Node may run after the setImmediate rounds above.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1);
+      });
+      for (let index = 0; index < SETTLE_ROUNDS; index++) {
+        await setImmediate();
+      }
+    }
+
+    it('should run a check when new mail is announced', async () => {
+      const { getMessages, push, releaseGetMessages } = createPushChecker();
+
+      push();
+      releaseGetMessages();
+      await settle();
+
+      expect(getMessages).toHaveBeenCalledOnce();
+      expect(mockShowNotice).toHaveBeenCalledWith('No new emails');
+    });
+
+    it('should stop watching on unload', () => {
+      const { checker, stopWatch } = createPushChecker();
+
+      checker.unload();
+
+      expect(stopWatch).toHaveBeenCalledOnce();
+    });
+
+    it('should run an announcement that lands during a check once that check ends, and only once', async () => {
+      const { getMessages, push, releaseGetMessages } = createPushChecker();
+
+      push();
+      await settle();
+      push();
+      push();
+      expect(getMessages).toHaveBeenCalledOnce();
+
+      releaseGetMessages();
+      await settle();
+      expect(getMessages).toHaveBeenCalledTimes(2);
+
+      releaseGetMessages();
+      await settle();
+      expect(getMessages).toHaveBeenCalledTimes(2);
+    });
+
+    it('should still run a deferred announcement when the check in flight fails', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(noop);
+      let callCount = 0;
+      let rejectFirst: (error: Error) => void = noop;
+      const { getMessages, push } = createPushChecker(async () => {
+        callCount++;
+        if (callCount === 1) {
+          return new Promise<EmailMessageSummary[]>((_resolve, reject) => {
+            rejectFirst = reject;
+          });
+        }
+        await noopAsync();
+        return [];
+      });
+
+      push();
+      await settle();
+      push();
+      rejectFirst(new Error('net::ERR_CONNECTION_CLOSED'));
+      await settle();
+
+      expect(getMessages).toHaveBeenCalledTimes(2);
+    });
+
+    it('should skip a scheduled tick while a check is in flight', async () => {
+      const { getMessages, push, releaseGetMessages, tick } = createPushChecker();
+
+      push();
+      await settle();
+      tick();
+      await settle();
+
+      expect(getMessages).toHaveBeenCalledOnce();
+      releaseGetMessages();
+      await settle();
     });
   });
 });

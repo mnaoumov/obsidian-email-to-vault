@@ -28,7 +28,9 @@ interface ObsidianComponentModule {
 }
 
 const mocks = vi.hoisted(() => ({
-  mockMailTmProviderInstance: null as null | Record<string, ReturnType<typeof vi.fn>>
+  mockMailTmProviderInstance: null as null | Record<string, ReturnType<typeof vi.fn>>,
+  mockStopWatch: vi.fn(),
+  mockWatchNewMessages: vi.fn((_onNewMessages: () => void): () => void => mocks.mockStopWatch)
 }));
 
 vi.mock('./mail-tm/mail-tm-provider.ts', async () => {
@@ -59,6 +61,7 @@ vi.mock('./mail-tm/mail-tm-provider.ts', async () => {
 
     public markMessageAsSeen = vi.fn(async () => noopAsync());
     public testConnection = vi.fn(async () => noopAsync());
+    public watchNewMessages = mocks.mockWatchNewMessages;
 
     public constructor() {
       super();
@@ -72,6 +75,7 @@ vi.mock('./imap/imap-provider.ts', async () => {
   const { Component } = await vi.importActual<ObsidianComponentModule>('obsidian');
   class MockImapProviderComponent extends Component {
     public readonly isImap = true;
+    public watchNewMessages = mocks.mockWatchNewMessages;
   }
   return { ImapProviderComponent: MockImapProviderComponent };
 });
@@ -226,6 +230,84 @@ describe('EmailProviderManager', () => {
       );
 
       expect(manager.getMailTmProvider()).toBe(firstProvider);
+    });
+  });
+
+  describe('watchNewMessages', () => {
+    interface LoadedManager extends CreateMockPluginSettingsComponentResult {
+      readonly manager: EmailProviderManagerComponent;
+    }
+
+    function createLoadedManager(): LoadedManager {
+      const result = createMockPluginSettingsComponent(EmailProviderType.MailTm);
+      const manager = new EmailProviderManagerComponent({
+        app: createMockApp(),
+        mailTmDomainManager: createMockMailTmDomainManager(),
+        pluginId: 'email-to-vault',
+        pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
+        pluginSettingsComponent: result.pluginSettingsComponent
+      });
+      manager.load();
+      return { ...result, manager };
+    }
+
+    it('should not watch the provider before a handler subscribes', () => {
+      createLoadedManager();
+
+      expect(mocks.mockWatchNewMessages).not.toHaveBeenCalled();
+    });
+
+    it('should pass each announcement of the active provider to every handler', () => {
+      const { manager } = createLoadedManager();
+      const firstHandler = vi.fn();
+      const secondHandler = vi.fn();
+
+      manager.watchNewMessages(firstHandler);
+      manager.watchNewMessages(secondHandler);
+      mocks.mockWatchNewMessages.mock.lastCall?.[0]();
+
+      expect(firstHandler).toHaveBeenCalledOnce();
+      expect(secondHandler).toHaveBeenCalledOnce();
+    });
+
+    it('should watch the provider activated on load for a handler that subscribed before it', () => {
+      const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
+      const manager = new EmailProviderManagerComponent({
+        app: createMockApp(),
+        mailTmDomainManager: createMockMailTmDomainManager(),
+        pluginId: 'email-to-vault',
+        pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
+        pluginSettingsComponent
+      });
+
+      manager.watchNewMessages(vi.fn());
+      expect(mocks.mockWatchNewMessages).not.toHaveBeenCalled();
+      manager.load();
+
+      expect(mocks.mockWatchNewMessages).toHaveBeenCalledOnce();
+    });
+
+    it('should move the watch to the new provider on a switch', async () => {
+      const { manager, triggerSaveSettings } = createLoadedManager();
+      manager.watchNewMessages(vi.fn());
+      mocks.mockStopWatch.mockClear();
+      mocks.mockWatchNewMessages.mockClear();
+
+      await triggerSaveSettings(createSettingsState(EmailProviderType.Imap), createSettingsState(EmailProviderType.MailTm));
+
+      expect(mocks.mockStopWatch).toHaveBeenCalled();
+      expect(mocks.mockWatchNewMessages).toHaveBeenCalledOnce();
+    });
+
+    it('should stop watching once the last handler unsubscribes', () => {
+      const { manager } = createLoadedManager();
+      const stop = manager.watchNewMessages(vi.fn());
+      mocks.mockWatchNewMessages.mockClear();
+
+      stop();
+
+      expect(mocks.mockStopWatch).toHaveBeenCalled();
+      expect(mocks.mockWatchNewMessages).not.toHaveBeenCalled();
     });
   });
 

@@ -1,7 +1,10 @@
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
 
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
-import { noopAsync } from '@mnaoumov/typescript-lib/function';
+import {
+  noop,
+  noopAsync
+} from '@mnaoumov/typescript-lib/function';
 
 import type {
   EmailMessageFull,
@@ -59,6 +62,11 @@ export class ImapProviderMobileComponent extends ComponentEx implements EmailPro
   public async testConnection(): Promise<void> {
     await noopAsync();
     throw new Error(IMAP_NOT_AVAILABLE_MESSAGE);
+  }
+
+  // Nothing to watch where IMAP cannot connect, and no notice either: this is called on load, not by the user.
+  public watchNewMessages(): () => void {
+    return noop;
   }
 
   private showNotice(): void {

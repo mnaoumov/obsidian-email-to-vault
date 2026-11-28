@@ -36,7 +36,10 @@ import type {
   Email
 } from 'postal-mime';
 
-import { noopAsync } from '@mnaoumov/typescript-lib/function';
+import {
+  noop,
+  noopAsync
+} from '@mnaoumov/typescript-lib/function';
 import PostalMime from 'postal-mime';
 
 import type {
@@ -153,6 +156,11 @@ export class EmlFileEmailProvider implements EmailProvider {
 
   public testConnection(): Promise<void> {
     return rejectNotSupported('has no connection to test');
+  }
+
+  public watchNewMessages(): () => void {
+    // A saved file never receives new mail.
+    return noop;
   }
 }
 

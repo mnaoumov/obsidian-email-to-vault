@@ -23,6 +23,13 @@ export interface EmailProvider {
    * Resolves when the service accepted the login, and rejects with the reason otherwise.
    */
   readonly testConnection: () => Promise<void>;
+  /**
+   * Calls the handler as soon as the service announces new mail, for a provider that can push; one that cannot never
+   * calls it, and the scheduled check is then the only way mail arrives.
+   *
+   * Returns a function that stops the calls.
+   */
+  readonly watchNewMessages: (onNewMessages: () => void) => () => void;
 }
 
 export interface EmailProviderDownloadAttachmentParams {

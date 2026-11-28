@@ -27,6 +27,17 @@ describe('ImapProviderMobile', () => {
     vi.clearAllMocks();
   });
 
+  describe('watchNewMessages', () => {
+    it('should show no notice and return a stop function that does nothing', () => {
+      const provider = new ImapProviderMobileComponent(strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }));
+
+      const stop = provider.watchNewMessages();
+
+      expect(stop).not.toThrow();
+      expect(mockShowNotice).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getMessages', () => {
     it('should return empty array', async () => {
       const provider = new ImapProviderMobileComponent(strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }));

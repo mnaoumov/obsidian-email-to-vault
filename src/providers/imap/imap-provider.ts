@@ -1,6 +1,7 @@
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
 import type { App } from 'obsidian';
 
+import { registerAsyncEvent } from '@mnaoumov/obsidian-lib/components/async-events-component';
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import { Platform } from 'obsidian';
@@ -15,6 +16,17 @@ import type {
   EmailProviderDownloadAttachmentParams
 } from '../email-provider.ts';
 
+// The settings the IDLE connection is opened with: a change to any of them reopens it.
+const WATCH_SETTING_NAMES = [
+  'emailAddress',
+  'emailPasswordSecretKey',
+  'imapHost',
+  'imapMailbox',
+  'imapPort',
+  'imapTls',
+  'shouldWatchImapMailbox'
+] as const;
+
 interface ImapProviderComponentConstructorParams {
   readonly app: App;
   readonly pluginNoticeComponent: PluginNoticeComponent;
@@ -24,8 +36,10 @@ interface ImapProviderComponentConstructorParams {
 export class ImapProviderComponent extends ComponentEx implements EmailProvider {
   private _platformImapProvider?: EmailProvider;
   private readonly app: App;
+  private readonly newMessagesHandlers = new Set<() => void>();
   private readonly pluginNoticeComponent: PluginNoticeComponent;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
+  private stopPlatformWatch: (() => void) | null = null;
 
   private get platformImapProvider(): EmailProvider {
     return ensureNonNullable(this._platformImapProvider);
@@ -76,9 +90,56 @@ export class ImapProviderComponent extends ComponentEx implements EmailProvider 
       const mobileModule = await import('./imap-provider-mobile.ts');
       this._platformImapProvider = new mobileModule.ImapProviderMobileComponent(this.pluginNoticeComponent);
     }
+    this.restartWatch();
+    registerAsyncEvent(
+      this,
+      this.pluginSettingsComponent.on('saveSettings', (newState, oldState) => {
+        if (WATCH_SETTING_NAMES.some((name) => newState.effectiveValues[name] !== oldState.effectiveValues[name])) {
+          this.restartWatch();
+        }
+      })
+    );
+    this.register(() => {
+      this.stopWatch();
+    });
   }
 
   public async testConnection(): Promise<void> {
     await this.platformImapProvider.testConnection();
+  }
+
+  /**
+   * Calls the handler when the server announces new mail, while "Watch for new mail" is on.
+   *
+   * The connection opens once the platform provider has loaded, and reopens whenever a setting it depends on changes.
+   *
+   * @param onNewMessages - The handler.
+   * @returns A function that stops the calls.
+   */
+  public watchNewMessages(onNewMessages: () => void): () => void {
+    this.newMessagesHandlers.add(onNewMessages);
+    this.restartWatch();
+    return () => {
+      this.newMessagesHandlers.delete(onNewMessages);
+      this.restartWatch();
+    };
+  }
+
+  private restartWatch(): void {
+    this.stopWatch();
+    const settings = this.pluginSettingsComponent.settings;
+    if (!this._platformImapProvider || this.newMessagesHandlers.size === 0 || !settings.shouldWatchImapMailbox || !settings.emailAddress) {
+      return;
+    }
+    this.stopPlatformWatch = this._platformImapProvider.watchNewMessages(() => {
+      for (const handler of this.newMessagesHandlers) {
+        handler();
+      }
+    });
+  }
+
+  private stopWatch(): void {
+    this.stopPlatformWatch?.();
+    this.stopPlatformWatch = null;
   }
 }

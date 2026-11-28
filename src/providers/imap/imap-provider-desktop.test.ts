@@ -1,6 +1,7 @@
 import type {
   CopyResponseObject,
   FetchMessageObject,
+  ImapFlowOptions,
   MailboxLockObject,
   MailboxObject,
   MessageAddressObject,
@@ -21,6 +22,7 @@ import {
 } from 'vitest';
 
 import type { PluginSettingsComponent } from '../../plugin-settings-component.ts';
+import type { ImapIdleWatcherConstructorParams } from './imap-idle-watcher.ts';
 
 import { EmailProviderAuthenticationError } from '../email-provider-authentication-error.ts';
 import { ImapProviderDesktopComponent } from './imap-provider-desktop.ts';
@@ -101,7 +103,11 @@ const mocks = vi.hoisted(() => ({
   },
   mockGetMailbox: vi.fn((): MockMailbox => ({ exists: 1 })),
   mockLatestClient: null as null | Record<string, ReturnType<typeof vi.fn>>,
-  mockSimpleParser: vi.fn()
+  mockLatestOptions: null as ImapFlowOptions | null,
+  mockSimpleParser: vi.fn(),
+  mockWatcherParams: null as ImapIdleWatcherConstructorParams | null,
+  mockWatcherStart: vi.fn(),
+  mockWatcherStop: vi.fn()
 }));
 
 vi.mock('imapflow', () => {
@@ -118,7 +124,8 @@ vi.mock('imapflow', () => {
     public messageMove: ReturnType<typeof vi.fn>;
     public status: ReturnType<typeof vi.fn>;
 
-    public constructor() {
+    public constructor(options: ImapFlowOptions) {
+      mocks.mockLatestOptions = options;
       this.connect = mocks.mockClientDefaults.connect;
       this.mailbox = mocks.mockGetMailbox();
       this.download = mocks.mockClientDefaults.download;
@@ -135,6 +142,17 @@ vi.mock('imapflow', () => {
   }
   return { ImapFlow: MockImapFlow };
 });
+
+vi.mock('./imap-idle-watcher.ts', () => ({
+  ImapIdleWatcher: class MockImapIdleWatcher {
+    public start = mocks.mockWatcherStart;
+    public stop = mocks.mockWatcherStop;
+
+    public constructor(params: ImapIdleWatcherConstructorParams) {
+      mocks.mockWatcherParams = params;
+    }
+  }
+}));
 
 vi.mock('mailparser', () => ({
   simpleParser: mocks.mockSimpleParser
@@ -263,6 +281,33 @@ describe('ImapProvider', () => {
       }
     });
     mocks.mockClientDefaults.fetchOne.mockResolvedValue(false);
+  });
+
+  describe('watchNewMessages', () => {
+    it('should start a watcher on the configured mailbox, connecting with the IDLE restart time', async () => {
+      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapMailbox: 'Forwarded' }));
+      const onNewMessages = vi.fn();
+
+      provider.watchNewMessages(onNewMessages);
+      const params = mocks.mockWatcherParams;
+      const client = await params?.connect(1500);
+
+      expect(mocks.mockWatcherStart).toHaveBeenCalledOnce();
+      expect(params?.mailbox).toBe('Forwarded');
+      expect(params?.onNewMessages).toBe(onNewMessages);
+      expect(client).toBe(mocks.mockLatestClient);
+      expect(mocks.mockLatestOptions).toMatchObject({ host: 'imap.example.com', maxIdleTime: 1500 });
+      expect(mocks.mockClientDefaults.logout).not.toHaveBeenCalled();
+    });
+
+    it('should stop the watcher when the returned function is called', () => {
+      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+
+      const stop = provider.watchNewMessages(vi.fn());
+      stop();
+
+      expect(mocks.mockWatcherStop).toHaveBeenCalledOnce();
+    });
   });
 
   describe('getMessages', () => {
