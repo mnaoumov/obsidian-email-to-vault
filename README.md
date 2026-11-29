@@ -63,18 +63,27 @@ A copy of the vault ships with every release. You can access it via any of the f
 
 | Plugin | Features | How `Email to Vault` differs |
 | --- | --- | --- |
-| [`E-mail Importer (IMAP)`](https://community.obsidian.md/plugins/imap-mail-importer) | Scheduled unread IMAP mail import; per-message notes and attachments | Same IMAP goal; ready-made mailbox option; note path/body templates |
+| [`E-mail Importer (IMAP)`](https://community.obsidian.md/plugins/imap-mail-importer) | Scheduled unread IMAP mail import; per-message notes and attachments; connection test; status bar progress | Same IMAP goal; ready-made mailbox option; note path/body templates |
+| [`Email Importer`](https://github.com/cedric-uden/obsidian-plugin-email-importer-via-imap) | Unlisted; desktop IMAP import; plain text only; no attachments | Same IMAP goal; adds HTML bodies, attachments, a ready-made mailbox option and note templates |
+| [`Email Sync`](https://github.com/tobias-pook/obsidian-sync-mail) | Unlisted; desktop IMAP; several folders; days-back window; OAuth2 for Gmail and Outlook; age-based note cleanup | Same IMAP goal; ready-made mailbox option; note path/body templates; one folder; password sign-in only |
 | [`Gmail Mailbox`](https://community.obsidian.md/plugins/gmail-mailbox) | Gmail API; label/thread indexes; Calendar sidebar; own OAuth client required | Alternative integration: IMAP and ready-made mailbox; not Gmail-only |
+| [`gogoga Invoice Sync`](https://github.com/JackWeiGogoga/gogoga-invoice-sync) | Unlisted; desktop IMAP invoice mailbox; parses e-invoice XML; archives the invoice files; Bases overview | Broader than its invoice-only scope: any message becomes a note; no invoice parsing |
 | [`Hints Flow`](https://community.obsidian.md/plugins/hints-plugin) | Hosted assistant; `Telegram`, WhatsApp, Slack, email and SMS; capture templates | Narrower focus: email-to-note; IMAP option |
+| [`Mail as Notes`](https://community.obsidian.md/plugins/ob-mail-client) | Desktop IMAP/SMTP client; every received message stored as a note; several accounts; compose, reply and drafts | Narrower focus: import only, no sending or mail view; ready-made mailbox option; note path/body templates |
 | [`mail-to-note`](https://community.obsidian.md/plugins/mail-to-note) | Hosted personal address; attachment import; name pattern; account/API key | Same forwarded-mail goal; own IMAP account option and note body templates |
 | [`MailDump`](https://community.obsidian.md/plugins/maildump) | Scheduled IMAP folder exports; four accounts; digests and optional message notes | Alternative workflow: forwarded messages become individual notes |
+| [`Mailstone`](https://community.obsidian.md/plugins/mailstone) | A server-side IMAP folder decides what becomes a note; original `.eml` kept beside the note; never marks mail read; SMTP sending; `.eml` file import | Same IMAP goal; ready-made mailbox option; note path/body templates; no sending; no `.eml` copy |
 | [`Messager`](https://community.obsidian.md/plugins/messager) | Hosted WeChat, HTTP and email capture; account required; paid advanced features | Narrower focus: email-to-note; IMAP option |
 | [`Obsidian Email Plugin`](https://github.com/vault-bridges/obsidian-email-plugin) | Unlisted alpha; self-hosted SMTP receiving service | Same email-to-note goal; ready-made mailbox or IMAP instead of self-hosted SMTP |
 | [`Outlook Teams and Calendar`](https://community.obsidian.md/plugins/outlook-teams-calendar) | Microsoft Graph mail, events and Teams; desktop-only; Azure app required | Narrower focus: email-to-note; no Teams/calendar integration |
+| [`Oxill Mail`](https://community.obsidian.md/plugins/oxill-mail) | Desktop IMAP/SMTP client; IMAP IDLE updates; several accounts; saves a message as a note on demand | Narrower focus: every new message becomes a note automatically; no mail client; ready-made mailbox option |
+| [`Postbox`](https://community.obsidian.md/plugins/postbox) | Imports `.eml` and `.msg` files as notes with attachments and inline images | Alternative input: fetches mail from a mailbox instead of importing saved files |
+| [`Power Desk`](https://community.obsidian.md/plugins/powerdesk) | Microsoft 365, Google, CalDAV and ICS calendars; Microsoft mail inbox; saves a message to a note | Narrower focus: email-to-note only; IMAP and ready-made mailbox; no calendar |
+| [`PST Import`](https://community.obsidian.md/plugins/pst-import) | Imports Outlook `.pst` archives as notes with metadata and attachments | Alternative input: fetches new mail from a mailbox instead of importing an archive |
 | [`Send Email into Vault`](https://community.obsidian.md/plugins/send-email-into-vault) | Hosted private address; attachments; desktop/mobile; paid after trial | Same forwarded-mail goal; ready-made mailbox or own IMAP account |
 | [`Sync Emails`](https://community.obsidian.md/plugins/taskrobin) | Hosted forwarding alias; manual sync; attachments; subscription after trial | Same forwarded-mail goal; IMAP option and scheduled imports |
 
-Last searched for similar plugins on 2026-10-26.
+Last searched for similar plugins on 2026-11-27.
 
 ## Installation
 
