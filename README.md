@@ -49,6 +49,7 @@ A copy of the vault ships with every release. You can access it via any of the f
 
 - **Two email modes** — a disposable Mail.tm mailbox created in one click, or your own IMAP server. IMAP is desktop only; Mail.tm works everywhere. [01 Create a mailbox](<./demo-vault/01 Create a mailbox.md>) · [02 IMAP mode](<./demo-vault/02 IMAP mode.md>)
 - **Automatic sync** — the plugin checks for new mail periodically and saves each message as a note, with full metadata and attachments. [03 Email notes and commands](<./demo-vault/03 Email notes and commands.md>)
+- **See that the sync is working** — on desktop, a status bar item says when mail was last checked, how many notes that check saved, the last error if it failed, and when the next check is due. Click it to check now. [04 Settings](<./demo-vault/04 Settings.md>)
 - **Notes shaped the way you want** — path and body come from templates, so an email can land anywhere under any name with whatever frontmatter you choose. [04 Settings](<./demo-vault/04 Settings.md>)
 - **Preserve read state** — optionally leave messages untouched on the server, so they stay unread in your other email clients while still being archived here. [04 Settings](<./demo-vault/04 Settings.md>)
 - **Know where your mail goes.** Mail.tm routes messages through a third party; IMAP does not. The difference is spelled out rather than buried. [05 Privacy and data handling](<./demo-vault/05 Privacy and data handling.md>)

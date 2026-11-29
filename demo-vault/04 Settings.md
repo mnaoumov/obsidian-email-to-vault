@@ -33,6 +33,8 @@ Open **Settings -> Community plugins -> `Email to Vault`** to configure the plug
 
 - `emailCheckIntervalInMinutes`
   - how often the plugin checks for new mail, in minutes. Set to `0` to disable automatic checking and fetch only via the commands (see [03 Email notes and commands](<./03 Email notes and commands.md>)).
+- `shouldShowStatusBarItem`
+  - show a status bar item (desktop only) saying when mail was last checked, how many notes that check saved, the last error if it failed, and when the next check is due; hover it for the details and click it to check now. On by default.
 - `shouldMarkEmailsAsSeen`
   - flag each email as seen on the server after it is saved, so it is not imported again. Disable to leave mail untouched and track imported messages by date instead.
 - `lastProcessedEmailTimestamp`
