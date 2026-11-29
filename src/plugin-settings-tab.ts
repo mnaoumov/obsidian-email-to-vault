@@ -149,6 +149,19 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           }
         }),
         this.settingEx({
+          desc: createFragment((f) => {
+            f.appendText('Keep a connection open on the mailbox above, so new mail is saved as soon as the server announces it, instead of at the next check.');
+            f.createEl('br');
+            f.appendText('The scheduled check still runs, and catches anything missed while the connection was down.');
+          }),
+          name: 'Watch for new mail',
+          render: (setting) => {
+            setting.addToggle((toggle) => {
+              this.bind({ propertyName: 'shouldWatchImapMailbox', valueComponent: toggle });
+            });
+          }
+        }),
+        this.settingEx({
           desc: 'Email address used as the login username.',
           name: 'Email address',
           render: (setting) => {

@@ -23,6 +23,7 @@ import type {
 } from '../email-provider.ts';
 
 import { EmailProviderAuthenticationError } from '../email-provider-authentication-error.ts';
+import { ImapIdleWatcher } from './imap-idle-watcher.ts';
 
 interface EnsureMailboxExistsParams {
   readonly client: ImapFlow;
@@ -184,7 +185,25 @@ export class ImapProviderDesktopComponent extends ComponentEx implements EmailPr
     });
   }
 
-  private async withConnection<T>(callback: (client: ImapFlow) => Promise<T>): Promise<T> {
+  /**
+   * Holds an IDLE connection on the configured mailbox and calls the handler when new mail arrives.
+   *
+   * @param onNewMessages - Called each time the mailbox grows.
+   * @returns A function that closes the connection.
+   */
+  public watchNewMessages(onNewMessages: () => void): () => void {
+    const watcher = new ImapIdleWatcher({
+      connect: async (maxIdleTimeInMilliseconds): Promise<ImapFlow> => this.openConnection({ maxIdleTime: maxIdleTimeInMilliseconds }),
+      mailbox: this.pluginSettingsComponent.settings.imapMailbox,
+      onNewMessages
+    });
+    watcher.start();
+    return () => {
+      watcher.stop();
+    };
+  }
+
+  private async openConnection(extraOptions: Partial<ImapFlowOptions> = {}): Promise<ImapFlow> {
     const settings = this.pluginSettingsComponent.settings;
     const password = this.app.secretStorage.getSecret(settings.emailPasswordSecretKey);
 
@@ -202,7 +221,8 @@ export class ImapProviderDesktopComponent extends ComponentEx implements EmailPr
       host: settings.imapHost,
       logger: false,
       port: settings.imapPort,
-      secure: settings.imapTls
+      secure: settings.imapTls,
+      ...extraOptions
     };
     const client = new ImapFlow(options);
 
@@ -219,6 +239,11 @@ export class ImapProviderDesktopComponent extends ComponentEx implements EmailPr
       }
       throw error;
     }
+    return client;
+  }
+
+  private async withConnection<T>(callback: (client: ImapFlow) => Promise<T>): Promise<T> {
+    const client = await this.openConnection();
     try {
       return await callback(client);
     } finally {

@@ -40,4 +40,5 @@ export class PluginSettings {
   public shouldSaveOriginalEmail = false;
   public shouldShowStatusBarItem = true;
   public shouldStripHiddenElements = true;
+  public shouldWatchImapMailbox = true;
 }

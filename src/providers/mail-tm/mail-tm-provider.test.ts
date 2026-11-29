@@ -268,6 +268,14 @@ describe('MailTmProvider', () => {
     });
   });
 
+  describe('watchNewMessages', () => {
+    it('should return a stop function that does nothing', () => {
+      const stop = createManager().watchNewMessages();
+
+      expect(stop).not.toThrow();
+    });
+  });
+
   describe('testConnection', () => {
     it('should ask for a token and nothing else', async () => {
       const manager = createManager({

@@ -1,6 +1,10 @@
-import type { MessageStructureObject } from 'imapflow';
+import type {
+  ImapFlowOptions,
+  MessageStructureObject
+} from 'imapflow';
 
 import { sleep } from '@mnaoumov/typescript-lib/async';
+import { noop } from '@mnaoumov/typescript-lib/function';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { lookup } from 'node:dns/promises';
@@ -12,6 +16,8 @@ import {
   expect,
   it
 } from 'vitest';
+
+import { ImapIdleWatcher } from './imap-idle-watcher.ts';
 
 const POLL_INTERVAL_IN_MILLISECONDS = 3000;
 
@@ -41,6 +47,12 @@ const SMTP_SEND_BUDGET_IN_MILLISECONDS = SMTP_CONNECTION_TIMEOUT_IN_MILLISECONDS
  */
 const HOOK_OVERHEAD_IN_MILLISECONDS = 30_000;
 
+/**
+ * How long an IDLE connection may take to hear about a sent message: the delivery budget, plus the quiet spell
+ * (15 s by default in imapflow) before the library enters IDLE and the server sends the updates it held back.
+ */
+const IDLE_ANNOUNCE_BUDGET_IN_MILLISECONDS = DELIVERY_BUDGET_IN_MILLISECONDS + 15_000;
+
 const MILLISECONDS_PER_SECOND = 1000;
 const TEST_SUBJECT_PREFIX = `imap-integration-test-${String(Date.now())}`;
 
@@ -57,8 +69,9 @@ interface TestAttachment {
   readonly filename: string;
 }
 
-function createImapClient(): ImapFlow {
+function createImapClient(extraOptions: Partial<ImapFlowOptions> = {}): ImapFlow {
   return new ImapFlow({
+    ...extraOptions,
     auth: {
       pass: getRequiredEnv('IMAP_PASS'),
       user: getRequiredEnv('IMAP_USER')
@@ -235,6 +248,52 @@ describe('IMAP provider integration', () => {
     } finally {
       await client.logout();
     }
+  });
+
+  describe('watching for new mail', () => {
+    // Unlike the held-connection SEARCH that `pollForMessages` explains, an IDLE connection is told about new mail by
+    // the server, so this one connection must hear about a message sent after it selected INBOX.
+    it('should announce a message delivered while the watcher holds INBOX', async () => {
+      let resolveSelected: () => void = noop;
+      const selected = new Promise<void>((resolve) => {
+        resolveSelected = resolve;
+      });
+      let resolveAnnounced: () => void = noop;
+      const announced = new Promise<void>((resolve) => {
+        resolveAnnounced = resolve;
+      });
+      const watcher = new ImapIdleWatcher({
+        async connect(maxIdleTimeInMilliseconds): Promise<ImapFlow> {
+          const client = createImapClient({ maxIdleTime: maxIdleTimeInMilliseconds });
+          await client.connect();
+          client.once('mailboxOpen', resolveSelected);
+          return client;
+        },
+        mailbox: 'INBOX',
+        onNewMessages: resolveAnnounced
+      });
+
+      watcher.start();
+      try {
+        await selected;
+        const subject = await sendTestEmail('idle');
+        const budgetController = new AbortController();
+        const isBudgetSpent = await Promise.race([
+          announced.then(() => false),
+          sleep({ abortSignal: budgetController.signal, milliseconds: IDLE_ANNOUNCE_BUDGET_IN_MILLISECONDS }).then(() => true).catch(() => false)
+        ]);
+        budgetController.abort();
+        if (isBudgetSpent) {
+          throw new Error(
+            `The IDLE connection was never told about "${subject}" within ${String(IDLE_ANNOUNCE_BUDGET_IN_MILLISECONDS / MILLISECONDS_PER_SECOND)} s`
+              + ` for ${getRequiredEnv('IMAP_USER')}. Delivery itself takes a few seconds on this route, so check the mail arrived at all`
+              + ' before blaming IDLE.'
+          );
+        }
+      } finally {
+        watcher.stop();
+      }
+    }, SMTP_SEND_BUDGET_IN_MILLISECONDS + IDLE_ANNOUNCE_BUDGET_IN_MILLISECONDS + HOOK_OVERHEAD_IN_MILLISECONDS);
   });
 
   describe('connection', () => {

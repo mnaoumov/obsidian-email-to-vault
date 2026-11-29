@@ -41,6 +41,7 @@ export class EmailCheckerComponent extends ComponentEx {
   private readonly emailNoteCreator: EmailNoteCreator;
   private readonly emailProvider: EmailProvider;
   private intervalId: null | number = null;
+  private isNewMessagesCheckPending = false;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
   private scheduledTicksToSkip = 0;
@@ -74,6 +75,7 @@ export class EmailCheckerComponent extends ComponentEx {
   public override onload(): void {
     super.onload();
     this.scheduleCheckEmails();
+    this.register(this.emailProvider.watchNewMessages(convertAsyncToSync(this.checkEmailsOnNewMessages.bind(this))));
     registerAsyncEvent(
       this,
       this.pluginSettingsComponent.on('saveSettings', (newState, oldState) => {
@@ -130,28 +132,8 @@ export class EmailCheckerComponent extends ComponentEx {
     }
   }
 
-  // A scheduled check that hits a dropped connection is not an error: it logs one warning per run of failures, shows
-  // no notice, and the next tick tries again. Repeated failures back off, so an offline device is not polled at the
-  // full rate. Authentication errors are still shown, and any other error still propagates.
-  private async checkEmailsOnSchedule(): Promise<void> {
-    const tickAt = Date.now();
-    const intervalId = this.intervalId;
-    try {
-      await this.checkEmailsOnScheduleUnguarded();
-    } finally {
-      // A settings change during the check rescheduled the timer, and that already set the next check.
-      if (this.intervalId === intervalId) {
-        this.updateStatus({ nextCheckAt: new Date(tickAt + (this.scheduledTicksToSkip + 1) * this.getCheckIntervalInMilliseconds()) });
-      }
-    }
-  }
-
-  private async checkEmailsOnScheduleUnguarded(): Promise<void> {
-    if (this.scheduledTicksToSkip > 0) {
-      this.scheduledTicksToSkip--;
-      return;
-    }
-
+  // Handles a failure the way the timer does, since neither has a user waiting on the answer.
+  private async checkEmailsInBackground(): Promise<void> {
     try {
       await this.showAuthenticationErrors(() => this.checkEmailsUnguarded());
     } catch (error) {
@@ -173,6 +155,44 @@ export class EmailCheckerComponent extends ComponentEx {
     this.consecutiveScheduledTransientFailures = 0;
   }
 
+  // A push that lands while a check runs is kept for when it ends: that check may have listed the mailbox before the
+  // new email arrived, and a second check started beside it could save the same email twice.
+  private async checkEmailsOnNewMessages(): Promise<void> {
+    if (this.status.isChecking) {
+      this.isNewMessagesCheckPending = true;
+      return;
+    }
+    await this.checkEmailsInBackground();
+  }
+
+  // A scheduled check that hits a dropped connection is not an error: it logs one warning per run of failures, shows
+  // no notice, and the next tick tries again. Repeated failures back off, so an offline device is not polled at the
+  // full rate. Authentication errors are still shown, and any other error still propagates.
+  private async checkEmailsOnSchedule(): Promise<void> {
+    const tickAt = Date.now();
+    const intervalId = this.intervalId;
+    try {
+      await this.checkEmailsOnScheduleUnguarded();
+    } finally {
+      // A settings change during the check rescheduled the timer, and that already set the next check.
+      if (this.intervalId === intervalId) {
+        this.updateStatus({ nextCheckAt: new Date(tickAt + (this.scheduledTicksToSkip + 1) * this.getCheckIntervalInMilliseconds()) });
+      }
+    }
+  }
+
+  private async checkEmailsOnScheduleUnguarded(): Promise<void> {
+    if (this.scheduledTicksToSkip > 0) {
+      this.scheduledTicksToSkip--;
+      return;
+    }
+    // The check in flight, started by a push or by the user, already covers this tick.
+    if (this.status.isChecking) {
+      return;
+    }
+    await this.checkEmailsInBackground();
+  }
+
   private async checkEmailsUnguarded(): Promise<void> {
     const settings = this.pluginSettingsComponent.settings;
     if (!settings.emailAddress) {
@@ -187,10 +207,12 @@ export class EmailCheckerComponent extends ComponentEx {
       newEmailCount = await this.saveNewEmails();
     } catch (error) {
       this.updateStatus({ isChecking: false, lastCheckAt: new Date(), lastError: this.describeError(error) });
+      this.runPendingNewMessagesCheck();
       throw error;
     }
 
     this.updateStatus({ isChecking: false, lastCheckAt: new Date(), lastError: null, lastNewEmailCount: newEmailCount });
+    this.runPendingNewMessagesCheck();
 
     if (newEmailCount === 0) {
       this.pluginNoticeComponent.showNotice('No new emails');
@@ -243,6 +265,15 @@ export class EmailCheckerComponent extends ComponentEx {
     if (this.consecutiveScheduledTransientFailures === 1) {
       console.warn(`Email to Vault: the scheduled email check ${failure.reason}. It will keep trying, less often while the failures last.`);
     }
+  }
+
+  // Deferred to a task of its own, so the check that just ended finishes reporting before the next one starts.
+  private runPendingNewMessagesCheck(): void {
+    if (!this.isNewMessagesCheckPending) {
+      return;
+    }
+    this.isNewMessagesCheckPending = false;
+    window.setTimeout(convertAsyncToSync(this.checkEmailsOnNewMessages.bind(this)), 0);
   }
 
   private async saveNewEmails(): Promise<number> {
