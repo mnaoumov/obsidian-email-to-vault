@@ -2,6 +2,7 @@ import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/pl
 import type { TFile } from 'obsidian';
 
 import { getOsAndObsidianUnsafePathCharsRegExp } from '@mnaoumov/obsidian-lib/validation';
+import { noopAsync } from '@mnaoumov/typescript-lib/function';
 import { extractDefaultExportInterop } from '@mnaoumov/typescript-lib/object-utils';
 import { getMandatoryNamedGroup } from '@mnaoumov/typescript-lib/reg-exp';
 import { replaceAll } from '@mnaoumov/typescript-lib/string';
@@ -53,6 +54,25 @@ const HEADER_TO_PATTERN = /To: (?<value>.+)/;
 const HEADER_CC_PATTERN = /Cc: (?<value>.+)/;
 const HEADER_DATE_PATTERN = /Date: (?<value>.+)/;
 
+export interface EmailNoteCreatorRerenderNoteParams {
+  /**
+   * The email to render: the one message of the `.eml` file.
+   */
+  readonly message: EmailMessageSummary;
+  /**
+   * The note to rewrite in place. Its path is kept, so links into it keep working.
+   */
+  readonly note: TFile;
+  /**
+   * The `.eml` file the email was read from, which the rewritten note links.
+   */
+  readonly originalEmailFile: TFile;
+  /**
+   * Files the note already links. An attachment whose bytes equal one of them is linked to it instead of saved again.
+   */
+  readonly reusableFiles: readonly TFile[];
+}
+
 interface DownloadAttachmentsResult {
   readonly attachmentLinks: string;
   readonly savedAttachments: Map<string, string>;
@@ -83,6 +103,26 @@ interface EmailNoteCreatorConstructorParams {
   readonly pluginSettingsComponent: PluginSettingsComponent;
 }
 
+interface EmailNoteCreatorDownloadAttachmentsParams {
+  readonly fullMessage: EmailMessageFull;
+  readonly notePath: string;
+  readonly reusableFiles: readonly TFile[];
+}
+
+interface EmailNoteCreatorRenderContentParams {
+  readonly emailData?: EmailData;
+  readonly fullMessage: EmailMessageFull;
+  readonly getOriginalEmailLink: () => Promise<string>;
+  readonly notePath: string;
+  readonly reusableFiles: readonly TFile[];
+}
+
+interface EmailNoteCreatorSaveAttachmentParams {
+  readonly data: ArrayBuffer;
+  readonly filename: string;
+  readonly notePath: string;
+}
+
 interface EmailNoteCreatorSaveOriginalEmailParams {
   readonly messageId: string;
   readonly notePath: string;
@@ -110,30 +150,43 @@ export class EmailNoteCreator {
    * original email" on, the note links that file rather than saving a second copy of it.
    * @returns The note created.
    */
+  public async rerenderNote(params: EmailNoteCreatorRerenderNoteParams): Promise<void> {
+    const { message, note, originalEmailFile, reusableFiles } = params;
+    const fullMessage = await this.emailProvider.getMessage(message.id);
+    const content = await this.renderContent({
+      fullMessage,
+      getOriginalEmailLink: async (): Promise<string> => {
+        await noopAsync();
+        // The note was rebuilt from this file, so it keeps the link whatever "Save original email" says: without it
+        // the note could never be re-rendered again.
+        return this.app.fileManager.generateMarkdownLink(originalEmailFile, note.path);
+      },
+      notePath: note.path,
+      reusableFiles
+    });
+    await this.app.vault.modify(note, content);
+  }
+
   public async saveEmailAsNote(message: EmailMessageSummary, originalEmailFile?: TFile): Promise<TFile> {
     const fullMessage = await this.emailProvider.getMessage(message.id);
     const emailData = await this.extractEmailData(fullMessage);
     const basePath = fillTemplate({ emailData, isPathTemplate: true, template: this.pluginSettingsComponent.settings.emailNotePathTemplate });
     const filePath = this.app.vault.getAvailablePath(basePath, 'md');
 
-    const { attachmentLinks, savedAttachments } = await this.downloadAttachments(fullMessage, filePath);
-    emailData.body = replaceInlineAttachmentRefs(emailData.body, savedAttachments);
-
-    const template = this.pluginSettingsComponent.settings.emailNoteTemplate;
-    emailData.originalEmailLink = await this.saveOriginalEmail({ messageId: fullMessage.id, notePath: filePath, originalEmailFile });
-    // A template that does not place the link itself still gets it, at the top of the attachments.
-    const shouldListOriginalEmailInAttachments = !!emailData.originalEmailLink && !ORIGINAL_EMAIL_TOKEN_PATTERN.test(template);
-    emailData.attachmentsString = shouldListOriginalEmailInAttachments
-      ? [emailData.originalEmailLink, attachmentLinks].filter(Boolean).join('\n')
-      : attachmentLinks;
-
-    const content = fillTemplate({ emailData, template });
+    const content = await this.renderContent({
+      emailData,
+      fullMessage,
+      getOriginalEmailLink: async (): Promise<string> => this.saveOriginalEmail({ messageId: fullMessage.id, notePath: filePath, originalEmailFile }),
+      notePath: filePath,
+      reusableFiles: []
+    });
 
     await this.ensureFolderExists(filePath);
     return await this.app.vault.create(filePath, content);
   }
 
-  private async downloadAttachments(fullMessage: EmailMessageFull, notePath: string): Promise<DownloadAttachmentsResult> {
+  private async downloadAttachments(params: EmailNoteCreatorDownloadAttachmentsParams): Promise<DownloadAttachmentsResult> {
+    const { fullMessage, notePath, reusableFiles } = params;
     const attachments = fullMessage.attachments;
     if (attachments.length === 0) {
       return { attachmentLinks: '', savedAttachments: new Map() };
@@ -143,9 +196,7 @@ export class EmailNoteCreator {
     const savedAttachments = new Map<string, string>();
     for (const attachment of attachments) {
       const data = await this.emailProvider.downloadAttachment({ attachmentId: attachment.id, messageId: fullMessage.id });
-      const attachmentPath = await this.app.fileManager.getAvailablePathForAttachment(attachment.filename, notePath);
-      await this.app.vault.createBinary(attachmentPath, data);
-      const filename = extractFilename(attachmentPath);
+      const filename = await this.findReusableFilename(data, reusableFiles) ?? await this.saveAttachment({ data, filename: attachment.filename, notePath });
       links.push(`![[${filename}]]`);
       savedAttachments.set(attachment.id, filename);
     }
@@ -204,6 +255,42 @@ export class EmailNoteCreator {
       data.body = prependHtmlParseError(data.body, this.pluginNoticeComponent);
     }
     return data;
+  }
+
+  // A re-render must not leave a second copy of every attachment: a file the note already links with the same bytes is
+  // that attachment, whatever name the first render gave it.
+  private async findReusableFilename(data: ArrayBuffer, reusableFiles: readonly TFile[]): Promise<null | string> {
+    for (const file of reusableFiles) {
+      if (file.stat.size === data.byteLength && checkBuffersEqual(await this.app.vault.readBinary(file), data)) {
+        return file.name;
+      }
+    }
+    return null;
+  }
+
+  private async renderContent(params: EmailNoteCreatorRenderContentParams): Promise<string> {
+    const { fullMessage, getOriginalEmailLink, notePath, reusableFiles } = params;
+    const emailData = params.emailData ?? await this.extractEmailData(fullMessage);
+
+    const { attachmentLinks, savedAttachments } = await this.downloadAttachments({ fullMessage, notePath, reusableFiles });
+    emailData.body = replaceInlineAttachmentRefs(emailData.body, savedAttachments);
+
+    const template = this.pluginSettingsComponent.settings.emailNoteTemplate;
+    emailData.originalEmailLink = await getOriginalEmailLink();
+    // A template that does not place the link itself still gets it, at the top of the attachments.
+    const shouldListOriginalEmailInAttachments = !!emailData.originalEmailLink && !ORIGINAL_EMAIL_TOKEN_PATTERN.test(template);
+    emailData.attachmentsString = shouldListOriginalEmailInAttachments
+      ? [emailData.originalEmailLink, attachmentLinks].filter(Boolean).join('\n')
+      : attachmentLinks;
+
+    return fillTemplate({ emailData, template });
+  }
+
+  private async saveAttachment(params: EmailNoteCreatorSaveAttachmentParams): Promise<string> {
+    const { data, filename, notePath } = params;
+    const attachmentPath = await this.app.fileManager.getAvailablePathForAttachment(filename, notePath);
+    await this.app.vault.createBinary(attachmentPath, data);
+    return extractFilename(attachmentPath);
   }
 
   private async saveOriginalEmail(params: EmailNoteCreatorSaveOriginalEmailParams): Promise<string> {
@@ -289,6 +376,13 @@ interface OutlookHeaderLine {
 interface TextLine {
   readonly index: number;
   readonly text: string;
+}
+
+// The caller has already compared the sizes, so equal bytes at every index of one buffer mean equal buffers.
+function checkBuffersEqual(left: ArrayBuffer, right: ArrayBuffer): boolean {
+  const leftBytes = new Uint8Array(left);
+  const rightBytes = new Uint8Array(right);
+  return leftBytes.every((byte, index) => byte === rightBytes[index]);
 }
 
 function checkIsDataTable(table: Element): boolean {
