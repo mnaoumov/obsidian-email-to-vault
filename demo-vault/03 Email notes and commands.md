@@ -21,6 +21,8 @@ Once a mailbox is configured (via [01 Create a mailbox](<./01 Create a mailbox.m
   - log in to the configured server and say whether it worked, importing nothing. A wrong host, port, password or IMAP mailbox name shows up at once, in plain words, instead of after the next check. The same button sits in the IMAP and Mail.tm settings.
 - **`Email to Vault`: Import email files from this device**
   - turn `.eml` files picked from your device into notes, with no mailbox. Right-click an `.eml` file or a folder for **Import email files** to do the same from the vault. See [06 Import email files](<./06 Import email files.md>).
+- **`Email to Vault`: Re-render email notes from original email**
+  - rebuild the active note from the `.eml` file it links, with the current templates and settings, and with no server round trip. Right-click a note, a folder or a selection to rebuild several at once. See [06 Import email files](<./06 Import email files.md>).
 - **`Email to Vault`: Open settings**
   - jump straight to the plugin's settings tab.
 
