@@ -30,6 +30,7 @@ import { ImportEmailFilesCommandHandler } from './command-handlers/import-email-
 import { ImportEmailFilesFromDeviceCommandHandler } from './command-handlers/import-email-files-from-device-command-handler.ts';
 import { RedownloadAllEmailsCommandHandler } from './command-handlers/redownload-all-emails-command-handler.ts';
 import { RedownloadRecentEmailsCommandHandler } from './command-handlers/redownload-recent-emails-command-handler.ts';
+import { RerenderEmailNotesCommandHandler } from './command-handlers/rerender-email-notes-command-handler.ts';
 import { TestConnectionCommandHandler } from './command-handlers/test-connection-command-handler.ts';
 import { EmailCheckStatusBarComponent } from './email-check-status-bar-component.ts';
 import { EmailCheckerComponent } from './email-checker.ts';
@@ -343,6 +344,7 @@ describe('Plugin', () => {
         expect.any(OpenSettingsCommandHandler),
         expect.any(RedownloadAllEmailsCommandHandler),
         expect.any(RedownloadRecentEmailsCommandHandler),
+        expect.any(RerenderEmailNotesCommandHandler),
         expect.any(TestConnectionCommandHandler)
       ]);
     });
