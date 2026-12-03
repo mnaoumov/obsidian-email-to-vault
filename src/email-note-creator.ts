@@ -54,25 +54,6 @@ const HEADER_TO_PATTERN = /To: (?<value>.+)/;
 const HEADER_CC_PATTERN = /Cc: (?<value>.+)/;
 const HEADER_DATE_PATTERN = /Date: (?<value>.+)/;
 
-export interface EmailNoteCreatorRerenderNoteParams {
-  /**
-   * The email to render: the one message of the `.eml` file.
-   */
-  readonly message: EmailMessageSummary;
-  /**
-   * The note to rewrite in place. Its path is kept, so links into it keep working.
-   */
-  readonly note: TFile;
-  /**
-   * The `.eml` file the email was read from, which the rewritten note links.
-   */
-  readonly originalEmailFile: TFile;
-  /**
-   * Files the note already links. An attachment whose bytes equal one of them is linked to it instead of saved again.
-   */
-  readonly reusableFiles: readonly TFile[];
-}
-
 interface DownloadAttachmentsResult {
   readonly attachmentLinks: string;
   readonly savedAttachments: Map<string, string>;
@@ -114,6 +95,25 @@ interface EmailNoteCreatorRenderContentParams {
   readonly fullMessage: EmailMessageFull;
   readonly getOriginalEmailLink: () => Promise<string>;
   readonly notePath: string;
+  readonly reusableFiles: readonly TFile[];
+}
+
+interface EmailNoteCreatorRerenderNoteParams {
+  /**
+   * The email to render: the one message of the `.eml` file.
+   */
+  readonly message: EmailMessageSummary;
+  /**
+   * The note to rewrite in place. Its path is kept, so links into it keep working.
+   */
+  readonly note: TFile;
+  /**
+   * The `.eml` file the email was read from, which the rewritten note links.
+   */
+  readonly originalEmailFile: TFile;
+  /**
+   * Files the note already links. An attachment whose bytes equal one of them is linked to it instead of saved again.
+   */
   readonly reusableFiles: readonly TFile[];
 }
 
