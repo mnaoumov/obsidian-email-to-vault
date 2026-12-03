@@ -14,8 +14,15 @@ import { convertAsyncToSync } from '@mnaoumov/typescript-lib/async';
 import type { EmailCheckerComponent } from './email-checker.ts';
 import type { PluginSettings } from './plugin-settings.ts';
 import type { EmailProviderManagerComponent } from './providers/email-provider-manager.ts';
+import type { ImapOAuthComponent } from './providers/imap/oauth/imap-oauth-component.ts';
+import type { OAuthProviderConfig } from './providers/imap/oauth/oauth-provider-config.ts';
 
 import { EmailProviderType } from './providers/email-provider-type.ts';
+import { ImapSignInMethod } from './providers/imap/imap-sign-in-method.ts';
+import {
+  isReplaceableImapHost,
+  OAUTH_IMAP_PORT
+} from './providers/imap/oauth/oauth-provider-config.ts';
 import { TOKENIZED_STRING_LANGUAGE } from './tokenized-string-language.ts';
 
 interface MailTmCredentialLock {
@@ -31,6 +38,7 @@ interface PasswordDescriptionParams {
 interface PluginSettingsTabConstructorParams extends PluginSettingsTabBaseConstructorParams<PluginSettings> {
   readonly emailChecker: EmailCheckerComponent;
   readonly emailProviderManager: EmailProviderManagerComponent;
+  readonly imapOAuthComponent: ImapOAuthComponent;
   readonly pluginId: string;
   readonly pluginNoticeComponent: PluginNoticeComponent;
 }
@@ -38,6 +46,8 @@ interface PluginSettingsTabConstructorParams extends PluginSettingsTabBaseConstr
 export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
   private readonly emailChecker: EmailCheckerComponent;
   private readonly emailProviderManager: EmailProviderManagerComponent;
+  private readonly imapOAuthComponent: ImapOAuthComponent;
+  private isAdvancedShown: boolean | null = null;
   private mailTmCredentialLock: MailTmCredentialLock | null = null;
   private readonly pluginId: string;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
@@ -46,12 +56,14 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     super(params);
     this.emailChecker = params.emailChecker;
     this.emailProviderManager = params.emailProviderManager;
+    this.imapOAuthComponent = params.imapOAuthComponent;
     this.pluginId = params.pluginId;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
   }
 
   public override hide(): void {
     super.hide();
+    this.isAdvancedShown = null;
     this.mailTmCredentialLock = null;
   }
 
@@ -82,7 +94,27 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     return items;
   }
 
+  // Fills in what the chosen service makes known, then rebuilds the tab, because each method has rows of its own.
+  private async applySignInMethod(): Promise<void> {
+    const config = this.imapOAuthComponent.getConfig();
+    const signedInEmail = this.imapOAuthComponent.getSignedInEmail();
+    this.imapOAuthComponent.cancelSignIn();
+    this.isAdvancedShown = null;
+    await this.pluginSettingsComponent.editAndSave((settings) => {
+      if (config && isReplaceableImapHost(settings.imapHost)) {
+        settings.imapHost = config.imapHost;
+        settings.imapPort = OAUTH_IMAP_PORT;
+        settings.imapTls = true;
+      }
+      if (signedInEmail !== null) {
+        settings.emailAddress = signedInEmail;
+      }
+    });
+    this.refresh();
+  }
+
   private buildImapGroup(): SettingDefinitionGroup {
+    const oAuthConfig = this.imapOAuthComponent.getConfig();
     return this.settingGroupEx({
       heading: 'IMAP',
       items: [
@@ -97,6 +129,25 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             // The row is a blurb; there is nothing to add to it.
           },
           searchable: false
+        }),
+        this.settingEx({
+          desc: 'How to log in to the mail server. Microsoft accounts (Outlook.com, Hotmail, Microsoft 365) no longer accept a password.',
+          name: 'Sign-in method',
+          render: (setting) => {
+            setting.addDropdown((dropdown) => {
+              dropdown
+                .addOption(ImapSignInMethod.Password, 'Password')
+                .addOption(ImapSignInMethod.Google, 'Sign in with Google')
+                .addOption(ImapSignInMethod.Microsoft, 'Sign in with Microsoft');
+              this.bind({
+                onChanged: async () => {
+                  await this.applySignInMethod();
+                },
+                propertyName: 'imapSignInMethod',
+                valueComponent: dropdown
+              });
+            });
+          }
         }),
         this.settingEx({
           desc: 'Hostname of the mail server.',
@@ -161,37 +212,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             });
           }
         }),
-        this.settingEx({
-          desc: 'Email address used as the login username.',
-          name: 'Email address',
-          render: (setting) => {
-            setting
-              .setClass('email-address')
-              .addEmail((emailComponent) => {
-                this.bind({ propertyName: 'emailAddress', valueComponent: emailComponent });
-              });
-          }
-        }),
-        this.settingEx({
-          desc: createFragment((f) => {
-            f.appendText('Password for the mail server.');
-            f.createEl('br');
-            f.appendText('For Gmail with 2FA, use an ');
-            f.createEl('a', { href: 'https://myaccount.google.com/apppasswords', text: 'App password' });
-            f.appendText('.');
-          }),
-          name: 'Email password',
-          render: (setting) => {
-            setting.addPassword((passwordComponent) => {
-              const password = this.app.secretStorage.getSecret(this.pluginSettingsComponent.settings.emailPasswordSecretKey) ?? '';
-              passwordComponent.setValue(password);
-              passwordComponent.onChange(convertAsyncToSync(async (value: string) => {
-                const secretKey = await this.ensurePasswordSecretKey();
-                this.app.secretStorage.setSecret(secretKey, value);
-              }));
-            });
-          }
-        }),
+        ...oAuthConfig ? this.buildImapOAuthSettings(oAuthConfig) : this.buildImapPasswordSettings(),
         this.buildTestConnectionSetting(),
         this.settingEx({
           desc: 'Whether to delete emails from the mailbox after being saved as notes.',
@@ -204,6 +225,149 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
         })
       ]
     });
+  }
+
+  private buildImapOAuthAdvancedSettings(config: OAuthProviderConfig): SettingGroupItem[] {
+    const isVisible = (): boolean => this.isAdvancedVisible();
+    const items = [
+      this.settingEx({
+        desc: 'The OAuth client the sign-in uses.',
+        name: 'Advanced',
+        render: (setting) => {
+          setting.addButton((button) => {
+            button
+              .setButtonText(this.isAdvancedVisible() ? 'Hide' : 'Show')
+              .onClick(() => {
+                this.isAdvancedShown = !this.isAdvancedVisible();
+                button.setButtonText(this.isAdvancedShown ? 'Hide' : 'Show');
+                this.refreshDomState();
+              });
+          });
+        }
+      }),
+      this.settingEx({
+        desc: createFragment((f) => {
+          appendClientSteps(f, config);
+        }),
+        name: 'Client ID',
+        render: (setting) => {
+          setting.addText((text) => {
+            this.bind({
+              onChanged: () => {
+                this.refreshDomState();
+              },
+              propertyName: config.clientIdSettingName,
+              valueComponent: text
+            });
+          });
+        },
+        visible: isVisible
+      })
+    ];
+
+    if (config.isClientSecretRequired) {
+      items.push(this.settingEx({
+        desc: 'The client secret that came with the client ID. It is kept in this device\'s secret storage. Changing it signs you out.',
+        name: 'Client secret',
+        render: (setting) => {
+          setting.addPassword((passwordComponent) => {
+            passwordComponent.setValue(this.imapOAuthComponent.getClientSecret());
+            passwordComponent.onChange((value) => {
+              this.imapOAuthComponent.setClientSecret(value);
+              this.refreshDomState();
+            });
+          });
+        },
+        visible: isVisible
+      }));
+    }
+    return items;
+  }
+
+  private buildImapOAuthSettings(config: OAuthProviderConfig): SettingGroupItem[] {
+    const isSignedIn = (): boolean => this.imapOAuthComponent.getSignedInEmail() !== null;
+    return [
+      this.settingEx({
+        desc: 'Opens your browser. The plugin never sees your password, and you can take its access back at any time.',
+        name: `Sign in with ${config.name}`,
+        render: (setting) => {
+          setting.addButton((button) => {
+            if (this.imapOAuthComponent.isSigningIn) {
+              button
+                .setButtonText('Cancel sign-in')
+                .onClick(() => {
+                  this.imapOAuthComponent.cancelSignIn();
+                });
+              return;
+            }
+            button
+              .setButtonText('Sign in')
+              .setCta()
+              .onClick(convertAsyncToSync(async () => {
+                await this.signIn();
+              }));
+          });
+        },
+        visible: () => !isSignedIn()
+      }),
+      this.settingEx({
+        desc: 'The sign-in is kept on this device only. Each device signs in separately.',
+        name: 'Signed in',
+        render: (setting) => {
+          // Read here, because Obsidian keeps the definitions built earlier.
+          setting.setName(`Signed in as ${this.imapOAuthComponent.getSignedInEmail() ?? ''}`);
+          setting.addButton((button) => {
+            button
+              .setButtonText('Sign out')
+              .setDestructive()
+              .onClick(convertAsyncToSync(async () => {
+                const signOutPromise = this.imapOAuthComponent.signOut();
+                this.refresh();
+                await signOutPromise;
+              }));
+          });
+        },
+        searchable: false,
+        visible: isSignedIn
+      }),
+      ...this.buildImapOAuthAdvancedSettings(config)
+    ];
+  }
+
+  private buildImapPasswordSettings(): SettingGroupItem[] {
+    return [
+      this.settingEx({
+        desc: 'Email address used as the login username.',
+        name: 'Email address',
+        render: (setting) => {
+          setting
+            .setClass('email-address')
+            .addEmail((emailComponent) => {
+              this.bind({ propertyName: 'emailAddress', valueComponent: emailComponent });
+            });
+        }
+      }),
+      this.settingEx({
+        desc: createFragment((f) => {
+          f.appendText('Password for the mail server.');
+          f.createEl('br');
+          f.appendText('For Gmail with 2FA, use an ');
+          f.createEl('a', { href: 'https://myaccount.google.com/apppasswords', text: 'App password' });
+          f.appendText('.');
+        }),
+        name: 'Email password',
+        render: (setting) => {
+          setting.addPassword((passwordComponent) => {
+            const password = this.app.secretStorage.getSecret(this.pluginSettingsComponent.settings.emailPasswordSecretKey) ?? '';
+            passwordComponent.setValue(password);
+            passwordComponent.onChange(convertAsyncToSync(async (value: string) => {
+              const secretKey = await this.ensurePasswordSecretKey();
+              this.app.secretStorage.setSecret(secretKey, value);
+            }));
+          });
+        }
+      })
+    ];
   }
 
   private buildMailTmGroup(): null | SettingDefinitionGroup {
@@ -556,6 +720,53 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     await this.pluginSettingsComponent.setProperty('emailPasswordSecretKey', secretKey);
     return secretKey;
   }
+
+  // Collapsed, unless a field in it has to be filled in before the user can sign in. Decided once per opening of the
+  // tab, so that typing the last missing character does not fold the field away.
+  private isAdvancedVisible(): boolean {
+    this.isAdvancedShown ??= this.imapOAuthComponent.isClientMissing();
+    return this.isAdvancedShown;
+  }
+
+  private async signIn(): Promise<void> {
+    const signInPromise = this.imapOAuthComponent.signIn();
+    // Shows the cancel button while the browser is open, and the outcome after.
+    this.refresh();
+    const isSignedIn = await signInPromise;
+    this.refresh();
+    if (isSignedIn) {
+      await this.emailChecker.testConnection();
+    }
+  }
+}
+
+function appendClientSteps(f: DocumentFragment, config: OAuthProviderConfig): void {
+  f.appendText(
+    config.builtInClientId
+      ? 'Leave empty to use the plugin\'s own client. To use yours:'
+      : `Sign in with ${config.name} needs a client ID of your own. To get one:`
+  );
+  const steps = f.createEl('ol');
+  if (config.method === ImapSignInMethod.Google) {
+    const projectStep = steps.createEl('li');
+    projectStep.appendText('Create a project in the ');
+    projectStep.createEl('a', { href: 'https://console.cloud.google.com/auth/overview', text: 'Google Cloud console' });
+    projectStep.appendText(' and set up its consent screen for external users.');
+    steps.createEl('li', { text: 'Publish the app under "Audience". Left in testing, Google ends the sign-in after 7 days.' });
+    steps.createEl('li', { text: 'Under "Clients", create a client of the type "Desktop app".' });
+    steps.createEl('li', { text: 'Copy its client ID and client secret here. Google warns that the app is not verified when you sign in: it is your own.' });
+    return;
+  }
+
+  const registrationStep = steps.createEl('li');
+  registrationStep.appendText('Register an app in ');
+  registrationStep.createEl('a', { href: 'https://entra.microsoft.com/', text: 'Microsoft Entra' });
+  registrationStep.appendText(' for accounts in any organization and personal Microsoft accounts.');
+  const redirectStep = steps.createEl('li');
+  redirectStep.appendText('Add the platform "Mobile and desktop applications" with the redirect URI ');
+  appendCodeBlock(redirectStep, 'http://localhost');
+  redirectStep.appendText('.');
+  steps.createEl('li', { text: 'Copy its application (client) ID here.' });
 }
 
 function appendVariables(f: DocumentFragment): void {

@@ -40,6 +40,7 @@ import { PluginSettingsTab } from './plugin-settings-tab.ts';
 import { PluginSettings } from './plugin-settings.ts';
 import { Plugin } from './plugin.ts';
 import { EmailProviderManagerComponent } from './providers/email-provider-manager.ts';
+import { ImapOAuthComponent } from './providers/imap/oauth/imap-oauth-component.ts';
 import { MailTmDomainManager } from './providers/mail-tm/mail-tm-domain-manager.ts';
 import { TOKENIZED_STRING_LANGUAGE } from './tokenized-string-language.ts';
 
@@ -93,6 +94,10 @@ vi.mock('./plugin-settings-component.ts', () => ({
   PluginSettingsComponent: loadableComponentExStub()
 }));
 
+vi.mock('./providers/imap/oauth/imap-oauth-component.ts', async () => ({
+  ImapOAuthComponent: await loadableComponentStub()
+}));
+
 vi.mock('./providers/email-provider-manager.ts', async () => ({
   EmailProviderManagerComponent: await loadableComponentStub()
 }));
@@ -141,6 +146,7 @@ const MockCheckEmailsCommandHandler = vi.mocked(CheckEmailsCommandHandler);
 const MockEmailChecker = vi.mocked(EmailCheckerComponent);
 const MockEmailCheckStatusBar = vi.mocked(EmailCheckStatusBarComponent);
 const MockEmailNoteCreator = vi.mocked(EmailNoteCreator);
+const MockImapOAuthComponent = vi.mocked(ImapOAuthComponent);
 const MockMailTmDomainManager = vi.mocked(MailTmDomainManager);
 const MockEmailProviderManager = vi.mocked(EmailProviderManagerComponent);
 const MockPluginSettingsComponent = vi.mocked(PluginSettingsComponent);
@@ -213,7 +219,20 @@ describe('Plugin', () => {
 
       expect(MockEmailProviderManager).toHaveBeenCalledWith({
         app,
+        imapOAuthComponent: instanceOf(MockImapOAuthComponent),
         mailTmDomainManager: MockMailTmDomainManager.mock.instances[0],
+        pluginId: 'email-to-vault',
+        pluginNoticeComponent: noticeComponentOf(plugin),
+        pluginSettingsComponent: instanceOf(MockPluginSettingsComponent)
+      });
+    });
+
+    it('should create ImapOAuthComponent with app, pluginId, pluginNoticeComponent, and pluginSettingsComponent', async () => {
+      const plugin = new Plugin(app, manifest);
+      await plugin.onload();
+
+      expect(MockImapOAuthComponent).toHaveBeenCalledWith({
+        app,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: noticeComponentOf(plugin),
         pluginSettingsComponent: instanceOf(MockPluginSettingsComponent)
@@ -263,6 +282,7 @@ describe('Plugin', () => {
       expect(MockPluginSettingsTab).toHaveBeenCalledWith({
         emailChecker: instanceOf(MockEmailChecker),
         emailProviderManager: instanceOf(MockEmailProviderManager),
+        imapOAuthComponent: instanceOf(MockImapOAuthComponent),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: noticeComponentOf(plugin),

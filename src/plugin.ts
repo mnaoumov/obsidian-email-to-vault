@@ -23,6 +23,7 @@ import { PluginSettingsComponent } from './plugin-settings-component.ts';
 import { PluginSettingsTab } from './plugin-settings-tab.ts';
 import { PluginSettings } from './plugin-settings.ts';
 import { EmailProviderManagerComponent } from './providers/email-provider-manager.ts';
+import { ImapOAuthComponent } from './providers/imap/oauth/imap-oauth-component.ts';
 import { MailTmDomainManager } from './providers/mail-tm/mail-tm-domain-manager.ts';
 import { TOKENIZED_STRING_LANGUAGE } from './tokenized-string-language.ts';
 
@@ -45,9 +46,18 @@ export class Plugin extends PluginBase {
     // default provider and keep it for the whole session until the user saved the settings.
     await pluginSettingsComponent.loadWithPromises();
 
+    const imapOAuthComponent = this.addChild(
+      new ImapOAuthComponent({
+        app: this.app,
+        pluginId: this.manifest.id,
+        pluginNoticeComponent: this.pluginNoticeComponent,
+        pluginSettingsComponent
+      })
+    );
     const emailProviderManager = this.addChild(
       new EmailProviderManagerComponent({
         app: this.app,
+        imapOAuthComponent,
         mailTmDomainManager,
         pluginId: this.manifest.id,
         pluginNoticeComponent: this.pluginNoticeComponent,
@@ -90,6 +100,7 @@ export class Plugin extends PluginBase {
     const pluginSettingsTab = new PluginSettingsTab({
       emailChecker,
       emailProviderManager,
+      imapOAuthComponent,
       plugin: this,
       pluginId: this.manifest.id,
       pluginNoticeComponent: this.pluginNoticeComponent,

@@ -1,6 +1,7 @@
 import dedent from 'dedent';
 
 import { EmailProviderType } from './providers/email-provider-type.ts';
+import { ImapSignInMethod } from './providers/imap/imap-sign-in-method.ts';
 
 const DEFAULT_EMAIL_NOTE_TEMPLATE = dedent`
   ---
@@ -29,9 +30,12 @@ export class PluginSettings {
   public emailPasswordSecretKey = '';
   public emailProviderType = EmailProviderType.MailTm;
   public imapArchiveMailbox = '';
+  public imapGoogleClientId = '';
   public imapHost = '';
   public imapMailbox = 'INBOX';
+  public imapMicrosoftClientId = '';
   public imapPort = DEFAULT_IMAP_PORT;
+  public imapSignInMethod = ImapSignInMethod.Password;
   public imapTls = true;
   public lastProcessedEmailTimestamp = '';
   public shouldDeleteSeenEmails = false;

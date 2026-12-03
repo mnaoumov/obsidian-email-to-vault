@@ -13,6 +13,7 @@ import type {
   EmailProvider,
   EmailProviderDownloadAttachmentParams
 } from './email-provider.ts';
+import type { ImapOAuthComponent } from './imap/oauth/imap-oauth-component.ts';
 import type { MailTmDomainManager } from './mail-tm/mail-tm-domain-manager.ts';
 
 import { EmailProviderType } from './email-provider-type.ts';
@@ -21,6 +22,7 @@ import { MailTmProviderComponent } from './mail-tm/mail-tm-provider.ts';
 
 interface EmailProviderManagerComponentConstructorParams {
   readonly app: App;
+  readonly imapOAuthComponent: ImapOAuthComponent;
   readonly mailTmDomainManager: MailTmDomainManager;
   readonly pluginId: string;
   readonly pluginNoticeComponent: PluginNoticeComponent;
@@ -30,6 +32,7 @@ interface EmailProviderManagerComponentConstructorParams {
 export class EmailProviderManagerComponent extends ComponentEx implements EmailProvider {
   private activeProvider: ComponentEx & EmailProvider | null = null;
   private readonly app: App;
+  private readonly imapOAuthComponent: ImapOAuthComponent;
   private readonly mailTmDomainManager: MailTmDomainManager;
   private readonly newMessagesHandlers = new Set<() => void>();
   private readonly pluginId: string;
@@ -40,6 +43,7 @@ export class EmailProviderManagerComponent extends ComponentEx implements EmailP
   public constructor(params: EmailProviderManagerComponentConstructorParams) {
     super();
     this.app = params.app;
+    this.imapOAuthComponent = params.imapOAuthComponent;
     this.pluginId = params.pluginId;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
     this.pluginSettingsComponent = params.pluginSettingsComponent;
@@ -124,6 +128,7 @@ export class EmailProviderManagerComponent extends ComponentEx implements EmailP
         this.activeProvider = this.addChild(
           new ImapProviderComponent({
             app: this.app,
+            imapOAuthComponent: this.imapOAuthComponent,
             pluginNoticeComponent: this.pluginNoticeComponent,
             pluginSettingsComponent: this.pluginSettingsComponent
           })

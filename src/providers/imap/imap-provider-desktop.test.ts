@@ -23,9 +23,12 @@ import {
 
 import type { PluginSettingsComponent } from '../../plugin-settings-component.ts';
 import type { ImapIdleWatcherConstructorParams } from './imap-idle-watcher.ts';
+import type { ImapOAuthComponent } from './oauth/imap-oauth-component.ts';
 
 import { EmailProviderAuthenticationError } from '../email-provider-authentication-error.ts';
 import { ImapProviderDesktopComponent } from './imap-provider-desktop.ts';
+import { ImapSignInMethod } from './imap-sign-in-method.ts';
+import { getOAuthProviderConfig } from './oauth/oauth-provider-config.ts';
 
 type MockMailbox = false | Pick<MailboxObject, 'exists'>;
 
@@ -165,6 +168,7 @@ interface MockPluginSettingsComponentOverrides {
   readonly imapHost?: string;
   readonly imapMailbox?: string;
   readonly imapPort?: number;
+  readonly imapSignInMethod?: ImapSignInMethod;
   readonly imapTls?: boolean;
 }
 
@@ -204,9 +208,18 @@ function createMockPluginSettingsComponent(overrides?: MockPluginSettingsCompone
       imapHost: overrides?.imapHost ?? 'imap.example.com',
       imapMailbox: overrides?.imapMailbox ?? 'INBOX',
       imapPort: overrides?.imapPort ?? 993,
+      imapSignInMethod: overrides?.imapSignInMethod ?? ImapSignInMethod.Password,
       imapTls: overrides?.imapTls ?? true
     }
   });
+}
+
+function createProvider(
+  app: App,
+  pluginSettingsComponent: PluginSettingsComponent,
+  imapOAuthComponent = strictProxy<ImapOAuthComponent>({})
+): ImapProviderDesktopComponent {
+  return new ImapProviderDesktopComponent({ app, imapOAuthComponent, pluginSettingsComponent });
 }
 
 function createSampleFetchMessage(overrides?: Partial<FetchMessageObject>): FetchMessageObject {
@@ -285,7 +298,7 @@ describe('ImapProvider', () => {
 
   describe('watchNewMessages', () => {
     it('should start a watcher on the configured mailbox, connecting with the IDLE restart time', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapMailbox: 'Forwarded' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ imapMailbox: 'Forwarded' }));
       const onNewMessages = vi.fn();
 
       provider.watchNewMessages(onNewMessages);
@@ -301,7 +314,7 @@ describe('ImapProvider', () => {
     });
 
     it('should stop the watcher when the returned function is called', () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
 
       const stop = provider.watchNewMessages(vi.fn());
       stop();
@@ -312,7 +325,7 @@ describe('ImapProvider', () => {
 
   describe('getMessages', () => {
     it('should return empty array when no messages', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
 
       const result = await provider.getMessages();
 
@@ -320,7 +333,7 @@ describe('ImapProvider', () => {
     });
 
     it('should return empty array without fetching when the mailbox is empty', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockGetMailbox.mockReturnValue({ exists: 0 });
       mocks.mockClientDefaults.fetch.mockImplementation(() => {
         throw new Error('Command failed');
@@ -334,7 +347,7 @@ describe('ImapProvider', () => {
     });
 
     it('should still fetch when no mailbox state is reported', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockGetMailbox.mockReturnValue(false);
 
       await provider.getMessages();
@@ -343,7 +356,7 @@ describe('ImapProvider', () => {
     });
 
     it('should return mapped message summaries', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage();
 
       mocks.mockClientDefaults.fetch.mockReturnValue(createAsyncIterable([message]));
@@ -363,7 +376,7 @@ describe('ImapProvider', () => {
     });
 
     it('should detect attachments in body structure', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessageWithAttachment();
 
       mocks.mockClientDefaults.fetch.mockReturnValue(createAsyncIterable([message]));
@@ -374,7 +387,7 @@ describe('ImapProvider', () => {
     });
 
     it('should detect seen flag', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({ flags: new Set([String.raw`\Seen`]) });
 
       mocks.mockClientDefaults.fetch.mockReturnValue(createAsyncIterable([message]));
@@ -385,7 +398,7 @@ describe('ImapProvider', () => {
     });
 
     it('should handle message with missing envelope fields', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           from: [{ address: '', name: '' }]
@@ -408,7 +421,7 @@ describe('ImapProvider', () => {
     });
 
     it('should convert a string envelope date to an ISO timestamp', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           date: 'Thu, 15 Jan 2026 10:00:00 +0000',
@@ -424,7 +437,7 @@ describe('ImapProvider', () => {
     });
 
     it('should fallback to the internal date when the envelope date cannot be parsed', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           date: 'Whenever it was sent',
@@ -441,7 +454,7 @@ describe('ImapProvider', () => {
     });
 
     it('should fallback to an internal date handed back as a string', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           from: [{ address: 'sender@example.com', name: 'Sender' }]
@@ -457,7 +470,7 @@ describe('ImapProvider', () => {
     });
 
     it('should prefer the envelope date over the internal date', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({ internalDate: new Date('2026-01-15T11:30:00Z') });
 
       mocks.mockClientDefaults.fetch.mockReturnValue(createAsyncIterable([message]));
@@ -468,7 +481,7 @@ describe('ImapProvider', () => {
     });
 
     it('should fallback to an empty createdAt when neither date can be read', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           date: 'Whenever it was sent',
@@ -485,7 +498,7 @@ describe('ImapProvider', () => {
     });
 
     it('should request the internal date so the fallback has something to fall back to', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
 
       await provider.getMessages();
 
@@ -499,7 +512,7 @@ describe('ImapProvider', () => {
     });
 
     it('should fallback to an empty createdAt for an invalid Date instead of throwing', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           date: new Date('Whenever it was sent'),
@@ -515,7 +528,7 @@ describe('ImapProvider', () => {
     });
 
     it('should fallback to empty strings when address fields are undefined', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           from: [castTo<MessageAddressObject>({})],
@@ -532,7 +545,7 @@ describe('ImapProvider', () => {
     });
 
     it('should handle messages without bodyStructure', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessageWithoutBodyStructure();
 
       mocks.mockClientDefaults.fetch.mockReturnValue(createAsyncIterable([message]));
@@ -543,7 +556,7 @@ describe('ImapProvider', () => {
     });
 
     it('should release lock even on error', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const releaseFunction = vi.fn();
       mocks.mockClientDefaults.getMailboxLock.mockResolvedValue({ path: 'INBOX', release: releaseFunction });
       mocks.mockClientDefaults.fetch.mockImplementation(() => {
@@ -556,7 +569,7 @@ describe('ImapProvider', () => {
     });
 
     it('should logout even on error', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.getMailboxLock.mockRejectedValue(new Error('Lock failed'));
 
       await expect(provider.getMessages()).rejects.toThrow('Lock failed');
@@ -567,7 +580,7 @@ describe('ImapProvider', () => {
 
   describe('getMessage', () => {
     it('should fetch and parse a full message', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({ source: Buffer.from('raw email') });
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(message);
 
@@ -589,14 +602,14 @@ describe('ImapProvider', () => {
     });
 
     it('should throw when message not found', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(false);
 
       await expect(provider.getMessage('999')).rejects.toThrow('Message 999 not found');
     });
 
     it('should collect attachments from body structure', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessageWithAttachment();
       message.source = Buffer.from('raw');
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(message);
@@ -612,7 +625,7 @@ describe('ImapProvider', () => {
     });
 
     it('should handle message without bodyStructure', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessageWithoutBodyStructure(Buffer.from('raw'));
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(message);
 
@@ -622,7 +635,7 @@ describe('ImapProvider', () => {
     });
 
     it('should use parameters name as filename fallback', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const bodyStructure: MessageStructureObject = {
         childNodes: [
           {
@@ -643,7 +656,7 @@ describe('ImapProvider', () => {
     });
 
     it('should use default attachment filename when no name provided', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const bodyStructure: MessageStructureObject = {
         childNodes: [
           {
@@ -664,7 +677,7 @@ describe('ImapProvider', () => {
 
     it('should handle message with missing source and envelope fields', async () => {
       mocks.mockSimpleParser.mockResolvedValue({ html: false, text: undefined });
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           from: [{ address: '', name: '' }]
@@ -684,7 +697,7 @@ describe('ImapProvider', () => {
     });
 
     it('should convert a string envelope date to an ISO timestamp', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           date: 'Thu, 15 Jan 2026 10:00:00 +0000',
@@ -700,7 +713,7 @@ describe('ImapProvider', () => {
     });
 
     it('should fallback to the internal date when the envelope date cannot be parsed', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           date: 'Whenever it was sent',
@@ -717,7 +730,7 @@ describe('ImapProvider', () => {
     });
 
     it('should fallback to an empty createdAt when neither date can be read', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({
         envelope: {
           date: 'Whenever it was sent',
@@ -733,7 +746,7 @@ describe('ImapProvider', () => {
     });
 
     it('should request the internal date so the fallback has something to fall back to', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({ source: Buffer.from('raw') });
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(message);
 
@@ -754,7 +767,7 @@ describe('ImapProvider', () => {
 
     it('should handle empty html in parsed result', async () => {
       mocks.mockSimpleParser.mockResolvedValue({ html: false, text: 'Plain text' });
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       const message = createSampleFetchMessage({ source: Buffer.from('raw') });
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(message);
 
@@ -767,7 +780,7 @@ describe('ImapProvider', () => {
 
   describe('downloadAttachment', () => {
     it('should download attachment content', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
 
       const result = await provider.downloadAttachment({ attachmentId: '2', messageId: '42' });
 
@@ -776,7 +789,7 @@ describe('ImapProvider', () => {
     });
 
     it('should throw when attachment not found', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       // What imapflow's `download()` resolves with for a missing message or part: no `content`.
       mocks.mockClientDefaults.download.mockResolvedValueOnce(castTo<Awaited<ReturnType<typeof mocks.mockClientDefaults.download>>>({}));
 
@@ -786,7 +799,7 @@ describe('ImapProvider', () => {
 
   describe('downloadMessageSource', () => {
     it('should return the full message source', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(createSampleFetchMessage({ source: Buffer.from('From: a@b.com\r\n\r\nbody') }));
 
       const result = await provider.downloadMessageSource('42');
@@ -796,14 +809,14 @@ describe('ImapProvider', () => {
     });
 
     it('should throw when the message is not found', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(false);
 
       await expect(provider.downloadMessageSource('42')).rejects.toThrow('Message 42 not found');
     });
 
     it('should throw when the server returns no source', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.fetchOne.mockResolvedValue(createSampleFetchMessage());
 
       await expect(provider.downloadMessageSource('42')).rejects.toThrow('Message 42 not found');
@@ -812,7 +825,7 @@ describe('ImapProvider', () => {
 
   describe('markMessageAsSeen', () => {
     it(String.raw`should add \Seen flag`, async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
 
       await provider.markMessageAsSeen('42');
 
@@ -822,7 +835,7 @@ describe('ImapProvider', () => {
 
   describe('archiveMessage', () => {
     it('should move the message by UID from the mailbox to the archive mailbox', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Archive' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Archive' }));
 
       await provider.archiveMessage('42');
 
@@ -832,7 +845,7 @@ describe('ImapProvider', () => {
     });
 
     it('should name the setting when the server will not move the message', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Nope' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Nope' }));
       mocks.mockClientDefaults.messageMove.mockResolvedValueOnce(false);
 
       await expect(provider.archiveMessage('42')).rejects.toThrow(
@@ -843,7 +856,7 @@ describe('ImapProvider', () => {
 
   describe('deleteMessage', () => {
     it('should delete message by UID', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
 
       await provider.deleteMessage('42');
 
@@ -853,7 +866,7 @@ describe('ImapProvider', () => {
 
   describe('testConnection', () => {
     it('should ask STATUS of the configured mailbox and log out', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapMailbox: 'Archive' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ imapMailbox: 'Archive' }));
 
       await provider.testConnection();
 
@@ -863,14 +876,14 @@ describe('ImapProvider', () => {
     });
 
     it('should name a mailbox the server does not have', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapMailbox: 'Nope' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ imapMailbox: 'Nope' }));
       mocks.mockClientDefaults.status.mockRejectedValueOnce(Object.assign(new Error('Mailbox doesn\'t exist: Nope'), { code: 'NotFound' }));
 
       await expect(provider.testConnection()).rejects.toThrow('The IMAP server has no mailbox named "Nope". Check the "Mailbox" setting.');
     });
 
     it('should also ask STATUS of the archive mailbox when one is set', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Archive' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Archive' }));
 
       await provider.testConnection();
 
@@ -879,7 +892,7 @@ describe('ImapProvider', () => {
     });
 
     it('should name the archive mailbox setting when the server has no such mailbox', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Nope' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ imapArchiveMailbox: 'Nope' }));
       mocks.mockClientDefaults.status
         .mockResolvedValueOnce({ messages: 3, path: 'INBOX' })
         .mockRejectedValueOnce(Object.assign(new Error('Mailbox doesn\'t exist: Nope'), { code: 'NotFound' }));
@@ -888,14 +901,14 @@ describe('ImapProvider', () => {
     });
 
     it('should rethrow any other STATUS error', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.status.mockRejectedValueOnce(new Error('Connection not available'));
 
       await expect(provider.testConnection()).rejects.toThrow('Connection not available');
     });
 
     it('should fail when the server will not report on the mailbox', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.status.mockResolvedValueOnce(false);
 
       await expect(provider.testConnection()).rejects.toThrow('The IMAP server accepted the login but would not report on the mailbox "INBOX".');
@@ -904,7 +917,7 @@ describe('ImapProvider', () => {
 
   describe('withConnection', () => {
     it('should throw an authentication error when credentials are missing', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(null), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(null), createMockPluginSettingsComponent());
 
       const promise = provider.getMessages();
       await expect(promise).rejects.toBeInstanceOf(EmailProviderAuthenticationError);
@@ -912,7 +925,7 @@ describe('ImapProvider', () => {
     });
 
     it('should say which server rejected the login, quoting its text', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.connect.mockRejectedValueOnce(
         Object.assign(new Error('Command failed'), { authenticationFailed: true, responseText: ' Invalid credentials (Failure) ' })
       );
@@ -925,7 +938,7 @@ describe('ImapProvider', () => {
     });
 
     it('should quote a string response when there is no response text', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.connect.mockRejectedValueOnce(
         Object.assign(new Error('Authentication failed'), { authenticationFailed: true, response: 'AUTHENTICATE failed' })
       );
@@ -934,23 +947,88 @@ describe('ImapProvider', () => {
     });
 
     it('should leave the quote out when the server said nothing readable', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('Authentication failed'), { authenticationFailed: true, response: {} }));
 
       await expect(provider.getMessages()).rejects.toThrow('rejected the login for user@example.com. Check the email address');
     });
 
     it('should rethrow a connect error that is not a rejected login', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent());
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent());
       mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }));
 
       await expect(provider.getMessages()).rejects.toThrow('getaddrinfo ENOTFOUND');
     });
 
     it('should throw when email address is empty', async () => {
-      const provider = new ImapProviderDesktopComponent(createMockApp(), createMockPluginSettingsComponent({ emailAddress: '' }));
+      const provider = createProvider(createMockApp(), createMockPluginSettingsComponent({ emailAddress: '' }));
 
       await expect(provider.getMessages()).rejects.toThrow('Email address or password not configured');
+    });
+  });
+
+  describe('OAuth sign-in', () => {
+    const REFUSAL = { authenticationFailed: true, response: 'AUTHENTICATE failed' };
+    const mockGetCredentials = vi.fn<ImapOAuthComponent['getCredentials']>();
+    const mockGetConfig = vi.fn<ImapOAuthComponent['getConfig']>(() => getOAuthProviderConfig(ImapSignInMethod.Microsoft));
+
+    function createOAuthProvider(): ImapProviderDesktopComponent {
+      return createProvider(
+        createMockApp(null),
+        createMockPluginSettingsComponent({ imapSignInMethod: ImapSignInMethod.Microsoft }),
+        strictProxy<ImapOAuthComponent>({ getConfig: mockGetConfig, getCredentials: mockGetCredentials })
+      );
+    }
+
+    beforeEach(() => {
+      mockGetCredentials.mockReset();
+      mockGetCredentials.mockResolvedValueOnce({ accessToken: 'token-1', email: 'user@outlook.com' });
+      mockGetCredentials.mockResolvedValueOnce({ accessToken: 'token-2', email: 'user@outlook.com' });
+    });
+
+    it('should log in with the access token and no password', async () => {
+      await createOAuthProvider().testConnection();
+
+      expect(mocks.mockLatestOptions).toMatchObject({ auth: { accessToken: 'token-1', user: 'user@outlook.com' } });
+      expect(mocks.mockLatestOptions?.auth).not.toHaveProperty('pass');
+    });
+
+    it('should get a new token and retry once when the server refuses the first', async () => {
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('no'), REFUSAL));
+
+      await createOAuthProvider().testConnection();
+
+      expect(mockGetCredentials).toHaveBeenLastCalledWith('token-1');
+      expect(mocks.mockLatestOptions).toMatchObject({ auth: { accessToken: 'token-2' } });
+    });
+
+    it('should say what to check when the server refuses the new token too', async () => {
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('no'), REFUSAL));
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('no'), REFUSAL));
+
+      const promise = createOAuthProvider().testConnection();
+
+      await expect(promise).rejects.toBeInstanceOf(EmailProviderAuthenticationError);
+      await expect(promise).rejects.toThrow('rejected the sign-in for user@outlook.com: "AUTHENTICATE failed". Check that IMAP is turned on');
+      expect(mockGetCredentials).toHaveBeenCalledTimes(2);
+    });
+
+    it('should leave the hint out when the method changed meanwhile', async () => {
+      mockGetConfig.mockReturnValueOnce(null);
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('no'), REFUSAL));
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('no'), REFUSAL));
+
+      await expect(createOAuthProvider().testConnection()).rejects.toThrow('rejected the sign-in');
+    });
+
+    it('should rethrow a connection error, on the first try or the second', async () => {
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(new Error('first'));
+      await expect(createOAuthProvider().testConnection()).rejects.toThrow('first');
+
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(Object.assign(new Error('no'), REFUSAL));
+      mocks.mockClientDefaults.connect.mockRejectedValueOnce(new Error('second'));
+      mockGetCredentials.mockResolvedValueOnce({ accessToken: 'token-3', email: 'user@outlook.com' });
+      await expect(createOAuthProvider().testConnection()).rejects.toThrow('second');
     });
   });
 });
