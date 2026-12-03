@@ -43,7 +43,7 @@ vi.mock('./oauth-loopback-listener.ts', () => ({
 }));
 
 vi.mock('./oauth-token-client.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./oauth-token-client.ts')>(),
+  ...(await importOriginal<typeof import('./oauth-token-client.ts')>()),
   checkOAuthTokenRevoked: vi.fn(),
   requestOAuthTokens: vi.fn()
 }));

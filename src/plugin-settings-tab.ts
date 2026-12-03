@@ -212,7 +212,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             });
           }
         }),
-        ...oAuthConfig ? this.buildImapOAuthSettings(oAuthConfig) : this.buildImapPasswordSettings(),
+        ...(oAuthConfig ? this.buildImapOAuthSettings(oAuthConfig) : this.buildImapPasswordSettings()),
         this.buildTestConnectionSetting(),
         this.settingEx({
           desc: 'Whether to delete emails from the mailbox after being saved as notes.',
@@ -511,7 +511,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           }
         }),
         // Before registering there is no mailbox to log in to.
-        ...isRegistered ? [this.buildTestConnectionSetting()] : [],
+        ...(isRegistered ? [this.buildTestConnectionSetting()] : []),
         this.settingEx({
           desc: createFragment((f) => {
             f.appendText('Whether to delete emails from the mailbox after being saved as notes.');

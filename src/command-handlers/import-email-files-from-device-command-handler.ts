@@ -39,7 +39,7 @@ async function pickFiles(doc: Document): Promise<File[]> {
   try {
     return await new Promise<File[]>((resolve) => {
       input.addEventListener('change', () => {
-        resolve([...input.files ?? []]);
+        resolve([...(input.files ?? [])]);
       });
       input.addEventListener('cancel', () => {
         resolve([]);

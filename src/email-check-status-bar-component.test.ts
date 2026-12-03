@@ -32,14 +32,14 @@ vi.mock('@mnaoumov/obsidian-lib/components/all-windows-status-bar-item-component
 }));
 
 vi.mock('obsidian', async (importOriginal) => ({
-  ...await importOriginal<typeof import('obsidian')>(),
+  ...(await importOriginal<typeof import('obsidian')>()),
   setIcon: vi.fn(),
   setTooltip: vi.fn()
 }));
 
 // Stub it to identity so the click handler is the raw async function and the test can await it.
 vi.mock('@mnaoumov/typescript-lib/async', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@mnaoumov/typescript-lib/async')>(),
+  ...(await importOriginal<typeof import('@mnaoumov/typescript-lib/async')>()),
   convertAsyncToSync: vi.fn(($function: (...$arguments: unknown[]) => unknown) => $function)
 }));
 
