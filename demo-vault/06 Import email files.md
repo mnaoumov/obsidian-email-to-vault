@@ -9,7 +9,7 @@ This is the one part of the plugin this vault can show with nothing set up: the 
 - **From the vault**
   - right-click an `.eml` file, a folder or a selection in the file explorer and choose **Import email files**. A folder imports every `.eml` file under it, in nested folders too.
 - **From this device**
-  - run **`Email to Vault`: Import email files from this device** from the Command Palette and pick one or more `.eml` files. They do not need to be in the vault first.
+  - run `Email to Vault: Import email files from this device` from the Command Palette and pick one or more `.eml` files. They do not need to be in the vault first.
 
 One imported email opens its note. A batch shows one notice saying how many were imported, and names any file that could not be read.
 
@@ -22,7 +22,7 @@ With **Save original email** (`shouldSaveOriginalEmail`) on, `{{originalEmail}}`
 
 ## Re-render a note from its original
 
-A note that links its `.eml` file can be rebuilt from it at any time, for example after you change the **Email note template**. Run **`Email to Vault`: Re-render email notes from original email** on the open note, or right-click a note, a folder or a selection and choose the same item.
+A note that links its `.eml` file can be rebuilt from it at any time, for example after you change the **Email note template**. Run `Email to Vault: Re-render email notes from original email` on the open note, or right-click a note, a folder or a selection and choose the same item.
 
 - The note is rewritten in place, at the path it has now, so links to it keep working. The path template is not applied again.
 - Its content is replaced, so edits you made to the note are lost. A dialog says so before anything changes, and the File recovery core plugin, when it is on, keeps the previous version.
@@ -41,6 +41,6 @@ A note that links its `.eml` file can be rebuilt from it at any time, for exampl
 
 **Step 4.** To try re-rendering, turn on **Save original email** in [04 Settings](<./04 Settings.md>), delete that note, and import the folder again. The new note links `A saved email.eml`.
 
-**Step 5.** Type a line of your own into that note, then run **`Email to Vault`: Re-render email notes from original email** and confirm. The note is rebuilt from `A saved email.eml`: your line is gone, and `packing-list.txt` is not saved a second time.
+**Step 5.** Type a line of your own into that note, then run `Email to Vault: Re-render email notes from original email` and confirm. The note is rebuilt from `A saved email.eml`: your line is gone, and `packing-list.txt` is not saved a second time.
 
 Works on desktop and mobile alike: on mobile, long-press the folder instead of right-clicking it.

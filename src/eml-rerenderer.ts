@@ -111,7 +111,7 @@ export class EmlRerenderer {
 
   private getLinkedFiles(note: TFile): LinkedFiles {
     const cache = this.app.metadataCache.getFileCache(note);
-    const references: Reference[] = [...cache?.links ?? [], ...cache?.embeds ?? [], ...cache?.frontmatterLinks ?? []];
+    const references: Reference[] = [...(cache?.links ?? []), ...(cache?.embeds ?? []), ...(cache?.frontmatterLinks ?? [])];
     const files = new Set<TFile>();
     for (const reference of references) {
       const file = this.app.metadataCache.getFirstLinkpathDest(getLinkpath(reference.link), note.path);

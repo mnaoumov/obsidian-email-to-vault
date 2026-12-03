@@ -50,7 +50,7 @@ const mockShowNotice = vi.fn();
 // to identity so the captured handlers are the raw async functions and the test can `await` them — the
 // sanctioned exception for making fire-and-forget async awaitable in a unit test.
 vi.mock('@mnaoumov/typescript-lib/async', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@mnaoumov/typescript-lib/async')>(),
+  ...(await importOriginal<typeof import('@mnaoumov/typescript-lib/async')>()),
   convertAsyncToSync: vi.fn(($function: (...$arguments: unknown[]) => unknown) => $function)
 }));
 
@@ -65,7 +65,7 @@ vi.mock('@mnaoumov/obsidian-lib/modals/confirm', () => ({
 // real `CodeHighlighterComponent`'s highlight-on-`setValue` rejects when the settings
 // tab binds its code-highlighter components.
 vi.mock('@obsidian-typings/obsidian-public-latest/implementations', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@obsidian-typings/obsidian-public-latest/implementations')>(),
+  ...(await importOriginal<typeof import('@obsidian-typings/obsidian-public-latest/implementations')>()),
   loadPrism: vi.fn((): Promise<PrismModule> => Promise.resolve(strictProxy<PrismModule>({ highlightElement: vi.fn() })))
 }));
 

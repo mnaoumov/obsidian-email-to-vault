@@ -80,7 +80,7 @@ export function buildAuthorizeUrl(params: BuildAuthorizeUrlParams): string {
  * @returns The code challenge.
  */
 export async function computeCodeChallenge(codeVerifier: string): Promise<string> {
-  const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
+  const digest = await activeWindow.crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
   return toBase64Url(new Uint8Array(digest));
 }
 
@@ -104,7 +104,7 @@ export function describeOAuthError(errorCode: string, errorDescription: string):
  * @returns The value, safe in a URL.
  */
 export function generateRandomToken(): string {
-  return toBase64Url(window.crypto.getRandomValues(new Uint8Array(RANDOM_BYTE_COUNT)));
+  return toBase64Url(activeWindow.crypto.getRandomValues(new Uint8Array(RANDOM_BYTE_COUNT)));
 }
 
 /**
