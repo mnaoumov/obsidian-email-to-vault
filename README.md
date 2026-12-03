@@ -48,11 +48,15 @@ A copy of the vault ships with every release. You can access it via any of the f
 ## What it does
 
 - **Two email modes** — a disposable Mail.tm mailbox created in one click, or your own IMAP server. IMAP is desktop only; Mail.tm works everywhere. [01 Create a mailbox](<./demo-vault/01 Create a mailbox.md>) · [02 IMAP mode](<./demo-vault/02 IMAP mode.md>)
-- **Automatic sync** — the plugin checks for new mail periodically and saves each message as a note, with full metadata and attachments. [03 Email notes and commands](<./demo-vault/03 Email notes and commands.md>)
+- **Automatic sync** — the plugin checks for new mail periodically and saves each message as a note, with full metadata and attachments. On desktop IMAP it also watches the mailbox, so a new email arrives in seconds rather than at the next check. [03 Email notes and commands](<./demo-vault/03 Email notes and commands.md>)
+- **Test connection** — a command and a settings button log in with your settings and say in plain words whether it worked, so a wrong host, port or password is found at once. [03 Email notes and commands](<./demo-vault/03 Email notes and commands.md>)
 - **See that the sync is working** — on desktop, a status bar item says when mail was last checked, how many notes that check saved, the last error if it failed, and when the next check is due. Click it to check now. [04 Settings](<./demo-vault/04 Settings.md>)
 - **Keep the original email** — optionally save each message exactly as the server holds it, as an `.eml` file linked from its note, so nothing is lost when the note is reshaped later. [04 Settings](<./demo-vault/04 Settings.md>)
+- **Re-render a note from its original** — after a template change, rebuild a note, or a whole folder of them, from the `.eml` file it links, with no server round trip. The note keeps its path, and an attachment it already has is not saved twice. [06 Import email files](<./demo-vault/06 Import email files.md>)
 - **Notes shaped the way you want** — path and body come from templates, so an email can land anywhere under any name with whatever frontmatter you choose. [04 Settings](<./demo-vault/04 Settings.md>)
 - **Preserve read state** — optionally leave messages untouched on the server, so they stay unread in your other email clients while still being archived here. [04 Settings](<./demo-vault/04 Settings.md>)
+- **Empty the folder as you import** — in IMAP mode, optionally move each imported email to an archive folder on the server, read or unread as it was. [02 IMAP mode](<./demo-vault/02 IMAP mode.md>)
+- **Import saved email files** — turn `.eml` files from any email client into the same notes, attachments included, with no mailbox: right-click them in the vault or pick them from your device. [06 Import email files](<./demo-vault/06 Import email files.md>)
 - **Know where your mail goes.** Mail.tm routes messages through a third party; IMAP does not. The difference is spelled out rather than buried. [05 Privacy and data handling](<./demo-vault/05 Privacy and data handling.md>)
 
 > [!WARNING]
@@ -103,7 +107,7 @@ To install the latest beta release of this plugin (regardless if it is available
 
 By default, debug messages for this plugin (id: `email-to-vault`) are hidden.
 
-If you need to enable them refer to the [documentation](https://mnaoumov.dev/obsidian-lib/guides/debugging/).
+If you need to enable them, refer to the [documentation](https://mnaoumov.dev/obsidian-lib/guides/debugging/).
 
 ## Changelog
 
