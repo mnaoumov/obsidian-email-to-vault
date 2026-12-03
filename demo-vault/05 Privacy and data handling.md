@@ -25,7 +25,7 @@ This mode exists because it needs nothing from you: no account, no server, no co
 
 ## IMAP mode
 
-The plugin connects **directly** to your own email server. Nothing is routed through any third party beyond the email provider you already chose. Your IMAP password is stored in Obsidian's built-in secret storage rather than in the plugin's settings file.
+The plugin connects **directly** to your own email server. Nothing is routed through any third party beyond the email provider you already chose. Your IMAP password is stored in Obsidian's built-in secret storage rather than in the plugin's settings file. If you sign in with Google or Microsoft instead, the plugin never sees your password: the token it gets is kept in the same secret storage, and is sent only to that service and to the IMAP server in your settings.
 
 If the mail matters, this is the mode to use — see [02 IMAP mode](<./02 IMAP mode.md>). It is desktop only.
 
