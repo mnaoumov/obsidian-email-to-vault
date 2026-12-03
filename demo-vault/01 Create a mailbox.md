@@ -41,7 +41,7 @@ caption: Check emails
 require('/demoSetup.ts').checkEmails(app);
 ```
 
-Manual equivalent: **`Email to Vault`: Check emails** in the Command Palette. New emails become notes in your vault.
+Manual equivalent: `Email to Vault: Check emails` in the Command Palette. New emails become notes in your vault.
 
 ## Notes
 

@@ -11,19 +11,19 @@ Once a mailbox is configured (via [01 Create a mailbox](<./01 Create a mailbox.m
 
 ## Commands
 
-- **`Email to Vault`: Check emails**
+- `Email to Vault: Check emails`
   - fetch any new, unseen emails and save them as notes. This is the same action the automatic timer performs.
-- **`Email to Vault`: Redownload all emails**
+- `Email to Vault: Redownload all emails`
   - re-import every email currently in the mailbox, even ones already saved.
-- **`Email to Vault`: Redownload recent emails**
+- `Email to Vault: Redownload recent emails`
   - re-import recent emails, so you can recover a note you deleted without reprocessing the whole mailbox.
-- **`Email to Vault`: Test connection**
+- `Email to Vault: Test connection`
   - log in to the configured server and say whether it worked, importing nothing. A wrong host, port, password or IMAP mailbox name shows up at once, in plain words, instead of after the next check. The same button sits in the IMAP and Mail.tm settings.
-- **`Email to Vault`: Import email files from this device**
+- `Email to Vault: Import email files from this device`
   - turn `.eml` files picked from your device into notes, with no mailbox. Right-click an `.eml` file or a folder for **Import email files** to do the same from the vault. See [06 Import email files](<./06 Import email files.md>).
-- **`Email to Vault`: Re-render email notes from original email**
+- `Email to Vault: Re-render email notes from original email`
   - rebuild the active note from the `.eml` file it links, with the current templates and settings, and with no server round trip. Right-click a note, a folder or a selection to rebuild several at once. See [06 Import email files](<./06 Import email files.md>).
-- **`Email to Vault`: Open settings**
+- `Email to Vault: Open settings`
   - jump straight to the plugin's settings tab.
 
 ## Where notes land and what they contain
@@ -55,7 +55,7 @@ caption: Check emails
 require('/demoSetup.ts').checkEmails(app);
 ```
 
-Manual equivalent: **`Email to Vault`: Check emails** in the Command Palette.
+Manual equivalent: `Email to Vault: Check emails` in the Command Palette.
 
 **Step 3.** Open the `Emails/` folder — your message is now a note.
 
