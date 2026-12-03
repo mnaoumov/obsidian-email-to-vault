@@ -55,6 +55,7 @@ A copy of the vault ships with every release. You can access it via any of the f
 - **Notes shaped the way you want** — path and body come from templates, so an email can land anywhere under any name with whatever frontmatter you choose. [04 Settings](<./demo-vault/04 Settings.md>)
 - **Preserve read state** — optionally leave messages untouched on the server, so they stay unread in your other email clients while still being archived here. [04 Settings](<./demo-vault/04 Settings.md>)
 - **Empty the folder as you import** — in IMAP mode, optionally move each imported email to an archive folder on the server, read or unread as it was. [02 IMAP mode](<./demo-vault/02 IMAP mode.md>)
+- **Import saved email files** — turn `.eml` files from any email client into the same notes, attachments included, with no mailbox: right-click them in the vault or pick them from your device. [06 Import email files](<./demo-vault/06 Import email files.md>)
 - **Know where your mail goes.** Mail.tm routes messages through a third party; IMAP does not. The difference is spelled out rather than buried. [05 Privacy and data handling](<./demo-vault/05 Privacy and data handling.md>)
 
 > [!WARNING]
