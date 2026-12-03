@@ -11,6 +11,7 @@ import {
 } from 'vitest';
 
 import { EmailProviderRateLimitError } from '../email-provider-rate-limit-error.ts';
+import { EmailProviderServerError } from '../email-provider-server-error.ts';
 import {
   parseRetryAfterInMilliseconds,
   requestMailTm
@@ -72,6 +73,19 @@ describe('requestMailTm', () => {
     expect(error).toMatchObject({
       message: `Mail.tm is limiting requests from this device (HTTP 429) on GET ${URL}`,
       retryAfterInMilliseconds: null
+    });
+  });
+
+  it('should turn a 5xx into a server error carrying its status and Retry-After delay', async () => {
+    mockRequestUrl.mockResolvedValueOnce(castTo<RequestUrlResponse>({ headers: { 'Retry-After': '30' }, status: 504 }));
+
+    const error = await getRejection(requestMailTm({ url: URL }));
+
+    expect(error).toBeInstanceOf(EmailProviderServerError);
+    expect(error).toMatchObject({
+      message: `Mail.tm request failed with status 504: GET ${URL}`,
+      retryAfterInMilliseconds: 30_000,
+      status: 504
     });
   });
 

@@ -16,6 +16,12 @@ describe('getTransientNetworkErrorCode', () => {
     expect(getTransientNetworkErrorCode(new Error('Request failed: net::ERR_INTERNET_DISCONNECTED'))).toBe('net::ERR_INTERNET_DISCONNECTED');
   });
 
+  it('should recognize a broken handshake, proxy or protocol', () => {
+    expect(getTransientNetworkErrorCode(new Error('net::ERR_SSL_PROTOCOL_ERROR'))).toBe('net::ERR_SSL_PROTOCOL_ERROR');
+    expect(getTransientNetworkErrorCode(new Error('net::ERR_TUNNEL_CONNECTION_FAILED'))).toBe('net::ERR_TUNNEL_CONNECTION_FAILED');
+    expect(getTransientNetworkErrorCode(new Error('net::ERR_HTTP2_PING_FAILED'))).toBe('net::ERR_HTTP2_PING_FAILED');
+  });
+
   it('should not treat other Chromium errors as transient', () => {
     expect(getTransientNetworkErrorCode(new Error('net::ERR_CERT_AUTHORITY_INVALID'))).toBeNull();
   });

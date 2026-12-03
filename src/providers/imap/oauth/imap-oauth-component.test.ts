@@ -20,6 +20,7 @@ import { PluginSettings } from '../../../plugin-settings.ts';
 import { getTransientNetworkErrorCode } from '../../../transient-network-error.ts';
 import { EmailProviderAuthenticationError } from '../../email-provider-authentication-error.ts';
 import { EmailProviderRateLimitError } from '../../email-provider-rate-limit-error.ts';
+import { EmailProviderServerError } from '../../email-provider-server-error.ts';
 import { ImapSignInMethod } from '../imap-sign-in-method.ts';
 import { ImapOAuthComponent } from './imap-oauth-component.ts';
 import {
@@ -444,7 +445,9 @@ describe('ImapOAuthComponent', () => {
       await expect(component.getCredentials()).rejects.toBeInstanceOf(EmailProviderRateLimitError);
 
       mockRequestTokens.mockRejectedValueOnce(new OAuthTokenError({ errorCode: 'HTTP 503', message: 'HTTP 503', status: 503 }));
-      await expect(component.getCredentials()).rejects.toBeInstanceOf(OAuthTokenError);
+      const serverError: unknown = await component.getCredentials().catch((error: unknown) => error);
+      expect(serverError).toBeInstanceOf(EmailProviderServerError);
+      expect(serverError).toMatchObject({ message: 'The Microsoft sign-in server failed: HTTP 503', status: 503 });
 
       mockRequestTokens.mockRejectedValueOnce(new OAuthTokenError({ errorCode: 'invalid_client', message: 'Wrong secret', status: 401 }));
       await expect(component.getCredentials()).rejects.toThrow('Microsoft refused to renew the sign-in: Wrong secret');

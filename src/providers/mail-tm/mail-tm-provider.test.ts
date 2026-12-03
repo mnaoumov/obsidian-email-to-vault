@@ -436,6 +436,7 @@ describe('MailTmProvider', () => {
       });
 
       mockRequestUrl.mockResolvedValueOnce(castTo<RequestUrlResponse>({
+        headers: {},
         status: 500
       }));
 
@@ -686,7 +687,7 @@ describe('MailTmProvider', () => {
       expect(manager.isPasswordRejected).toBe(false);
     });
 
-    it('should throw a plain error when the token request fails for another reason', async () => {
+    it('should not blame the password when the token request fails for another reason', async () => {
       const manager = createManager({
         emailAddress: 'me@mail.tm',
         emailPasswordSecretKey: 'key',
@@ -694,6 +695,7 @@ describe('MailTmProvider', () => {
       });
 
       mockRequestUrl.mockResolvedValueOnce(castTo<RequestUrlResponse>({
+        headers: {},
         status: 503
       }));
 

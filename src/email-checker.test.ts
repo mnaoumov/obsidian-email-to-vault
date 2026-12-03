@@ -31,6 +31,7 @@ import type { EmailProvider } from './providers/email-provider.ts';
 import { EmailCheckerComponent } from './email-checker.ts';
 import { EmailProviderAuthenticationError } from './providers/email-provider-authentication-error.ts';
 import { EmailProviderRateLimitError } from './providers/email-provider-rate-limit-error.ts';
+import { EmailProviderServerError } from './providers/email-provider-server-error.ts';
 import { EmailProviderType } from './providers/email-provider-type.ts';
 
 const mockShowNotice = vi.fn();
@@ -936,6 +937,39 @@ describe('EmailChecker', () => {
       expect(warnSpy.mock.calls[0]?.[0]).toContain('Mail.tm server (net::ERR_CONNECTION_CLOSED)');
     });
 
+    it.each([
+      ['a broken TLS handshake', new Error('net::ERR_SSL_PROTOCOL_ERROR'), 'could not reach the Mail.tm server (net::ERR_SSL_PROTOCOL_ERROR)'],
+      [
+        'a failing server',
+        new EmailProviderServerError({ message: 'failed', retryAfterInMilliseconds: null, status: 504 }),
+        'was skipped: the Mail.tm server failed (HTTP 504)'
+      ]
+    ])('should not report an unhandled error when a scheduled check hits %s', async (_name, error, expectedWarning) => {
+      const asyncErrors: unknown[] = [];
+      using _handler = registerAsyncErrorEventHandler((asyncError) => {
+        asyncErrors.push(asyncError);
+      });
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(noop);
+      const { getMessages, tick } = createScheduledChecker();
+      getMessages.mockRejectedValue(error);
+
+      await tick();
+
+      expect(asyncErrors).toEqual([]);
+      expect(getFailureNotices()).toEqual([]);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0]?.[0]).toContain(expectedWarning);
+    });
+
+    it('should tell the user when a manual check hits a failing server', async () => {
+      const { checker, getMessages } = createScheduledChecker();
+      getMessages.mockRejectedValue(new EmailProviderServerError({ message: 'failed', retryAfterInMilliseconds: 30_000, status: 504 }));
+
+      await expect(checker.checkEmails()).resolves.toBeUndefined();
+
+      expect(mockShowNotice).toHaveBeenLastCalledWith('The Mail.tm server failed (HTTP 504). Try again in 30 seconds.');
+    });
+
     it('should run the next tick normally once the connection is back', async () => {
       vi.spyOn(console, 'warn').mockImplementation(noop);
       const { getMessages, tick } = createScheduledChecker();
@@ -1452,6 +1486,11 @@ describe('EmailChecker', () => {
         'a rate limit',
         new EmailProviderRateLimitError('limited', null),
         'the Mail.tm server refused the request because it was asked too often (HTTP 429)'
+      ],
+      [
+        'a failing server',
+        new EmailProviderServerError({ message: 'failed', retryAfterInMilliseconds: null, status: 504 }),
+        'the Mail.tm server failed (HTTP 504)'
       ],
       ['a dropped connection', new Error('net::ERR_CONNECTION_CLOSED'), 'could not reach the Mail.tm server (net::ERR_CONNECTION_CLOSED)']
     ])('should record %s as the last error', async (_name, error, expectedError) => {

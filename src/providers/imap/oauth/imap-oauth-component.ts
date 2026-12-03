@@ -17,6 +17,7 @@ import type { OAuthTokenSet } from './oauth-token-client.ts';
 
 import { EmailProviderAuthenticationError } from '../../email-provider-authentication-error.ts';
 import { EmailProviderRateLimitError } from '../../email-provider-rate-limit-error.ts';
+import { EmailProviderServerError } from '../../email-provider-server-error.ts';
 import {
   buildAuthorizeUrl,
   computeCodeChallenge,
@@ -434,7 +435,12 @@ export class ImapOAuthComponent extends ComponentEx {
     }
     // A refused request, such as a wrong client secret, is the user's to fix; a broken server is not.
     return error.status >= HTTP_STATUS_INTERNAL_SERVER_ERROR
-      ? error
+      ? new EmailProviderServerError({
+        cause: error,
+        message: `The ${config.name} sign-in server failed: ${error.message}`,
+        retryAfterInMilliseconds: null,
+        status: error.status
+      })
       : new EmailProviderAuthenticationError(`${config.name} refused to renew the sign-in: ${error.message}`, { cause: error });
   }
 }
