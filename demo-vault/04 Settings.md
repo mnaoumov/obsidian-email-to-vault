@@ -16,6 +16,10 @@ Open **Settings -> Community plugins -> `Email to Vault`** to configure the plug
 
 ## IMAP connection (IMAP mode only)
 
+- `imapSignInMethod`
+  - how to log in: `password` (the default), `google` or `microsoft`. See [02 IMAP mode](<./02 IMAP mode.md>).
+- `imapGoogleClientId`, `imapMicrosoftClientId`
+  - the OAuth client IDs the Google and Microsoft sign-ins use. The Google client secret and the sign-in itself are kept in Obsidian's secret storage, never in `data.json`.
 - `imapHost`
   - hostname of your mail server, e.g. `imap.gmail.com`.
 - `imapPort`
