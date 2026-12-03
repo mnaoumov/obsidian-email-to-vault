@@ -15,20 +15,27 @@ import type {
   EmailProvider,
   EmailProviderDownloadAttachmentParams
 } from '../email-provider.ts';
+import type { ImapOAuthComponent } from './oauth/imap-oauth-component.ts';
+
+import { ImapSignInMethod } from './imap-sign-in-method.ts';
 
 // The settings the IDLE connection is opened with: a change to any of them reopens it.
 const WATCH_SETTING_NAMES = [
   'emailAddress',
   'emailPasswordSecretKey',
+  'imapGoogleClientId',
   'imapHost',
   'imapMailbox',
+  'imapMicrosoftClientId',
   'imapPort',
+  'imapSignInMethod',
   'imapTls',
   'shouldWatchImapMailbox'
 ] as const;
 
 interface ImapProviderComponentConstructorParams {
   readonly app: App;
+  readonly imapOAuthComponent: ImapOAuthComponent;
   readonly pluginNoticeComponent: PluginNoticeComponent;
   readonly pluginSettingsComponent: PluginSettingsComponent;
 }
@@ -36,6 +43,7 @@ interface ImapProviderComponentConstructorParams {
 export class ImapProviderComponent extends ComponentEx implements EmailProvider {
   private _platformImapProvider?: EmailProvider;
   private readonly app: App;
+  private readonly imapOAuthComponent: ImapOAuthComponent;
   private readonly newMessagesHandlers = new Set<() => void>();
   private readonly pluginNoticeComponent: PluginNoticeComponent;
   private readonly pluginSettingsComponent: PluginSettingsComponent;
@@ -48,6 +56,7 @@ export class ImapProviderComponent extends ComponentEx implements EmailProvider 
   public constructor(params: ImapProviderComponentConstructorParams) {
     super();
     this.app = params.app;
+    this.imapOAuthComponent = params.imapOAuthComponent;
     this.pluginSettingsComponent = params.pluginSettingsComponent;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
   }
@@ -85,7 +94,11 @@ export class ImapProviderComponent extends ComponentEx implements EmailProvider 
   public override async onloadAsync(): Promise<void> {
     if (Platform.isDesktop) {
       const desktopModule = await import('./imap-provider-desktop.ts');
-      this._platformImapProvider = new desktopModule.ImapProviderDesktopComponent(this.app, this.pluginSettingsComponent);
+      this._platformImapProvider = new desktopModule.ImapProviderDesktopComponent({
+        app: this.app,
+        imapOAuthComponent: this.imapOAuthComponent,
+        pluginSettingsComponent: this.pluginSettingsComponent
+      });
     } else {
       const mobileModule = await import('./imap-provider-mobile.ts');
       this._platformImapProvider = new mobileModule.ImapProviderMobileComponent(this.pluginNoticeComponent);
@@ -99,6 +112,10 @@ export class ImapProviderComponent extends ComponentEx implements EmailProvider 
         }
       })
     );
+    // A watch that a dead sign-in stopped starts again after the next one, even when no setting changed.
+    this.register(this.imapOAuthComponent.onSessionChanged(() => {
+      this.restartWatch();
+    }));
     this.register(() => {
       this.stopWatch();
     });
@@ -128,7 +145,10 @@ export class ImapProviderComponent extends ComponentEx implements EmailProvider 
   private restartWatch(): void {
     this.stopWatch();
     const settings = this.pluginSettingsComponent.settings;
-    if (!this._platformImapProvider || this.newMessagesHandlers.size === 0 || !settings.shouldWatchImapMailbox || !settings.emailAddress) {
+    const hasLogin = settings.imapSignInMethod === ImapSignInMethod.Password
+      ? !!settings.emailAddress
+      : this.imapOAuthComponent.getSignedInEmail() !== null;
+    if (!this._platformImapProvider || this.newMessagesHandlers.size === 0 || !settings.shouldWatchImapMailbox || !hasLogin) {
       return;
     }
     this.stopPlatformWatch = this._platformImapProvider.watchNewMessages(() => {

@@ -21,9 +21,11 @@ import type {
   EmailProvider,
   EmailProviderDownloadAttachmentParams
 } from '../email-provider.ts';
+import type { ImapOAuthComponent } from './oauth/imap-oauth-component.ts';
 
 import { EmailProviderAuthenticationError } from '../email-provider-authentication-error.ts';
 import { ImapIdleWatcher } from './imap-idle-watcher.ts';
+import { ImapSignInMethod } from './imap-sign-in-method.ts';
 
 interface EnsureMailboxExistsParams {
   readonly client: ImapFlow;
@@ -40,12 +42,22 @@ interface ImapFlowErrorLike {
   readonly responseText?: unknown;
 }
 
+interface ImapProviderDesktopComponentConstructorParams {
+  readonly app: App;
+  readonly imapOAuthComponent: ImapOAuthComponent;
+  readonly pluginSettingsComponent: PluginSettingsComponent;
+}
+
 export class ImapProviderDesktopComponent extends ComponentEx implements EmailProvider {
-  public constructor(
-    private readonly app: App,
-    private readonly pluginSettingsComponent: PluginSettingsComponent
-  ) {
+  private readonly app: App;
+  private readonly imapOAuthComponent: ImapOAuthComponent;
+  private readonly pluginSettingsComponent: PluginSettingsComponent;
+
+  public constructor(params: ImapProviderDesktopComponentConstructorParams) {
     super();
+    this.app = params.app;
+    this.imapOAuthComponent = params.imapOAuthComponent;
+    this.pluginSettingsComponent = params.pluginSettingsComponent;
   }
 
   // `UID MOVE` keeps the flags, so an unread email stays unread in the archive. The imapflow library falls back to
@@ -203,7 +215,53 @@ export class ImapProviderDesktopComponent extends ComponentEx implements EmailPr
     };
   }
 
+  private async connect(auth: NonNullable<ImapFlowOptions['auth']>, extraOptions: Partial<ImapFlowOptions>): Promise<ImapFlow> {
+    const settings = this.pluginSettingsComponent.settings;
+    const client = new ImapFlow({
+      auth,
+      host: settings.imapHost,
+      logger: false,
+      port: settings.imapPort,
+      secure: settings.imapTls,
+      ...extraOptions
+    });
+    await client.connect();
+    return client;
+  }
+
   private async openConnection(extraOptions: Partial<ImapFlowOptions> = {}): Promise<ImapFlow> {
+    return this.pluginSettingsComponent.settings.imapSignInMethod === ImapSignInMethod.Password
+      ? this.openConnectionWithPassword(extraOptions)
+      : this.openConnectionWithOAuth(extraOptions);
+  }
+
+  // A token the server refuses may have been revoked early, so a new one is tried, once.
+  private async openConnectionWithOAuth(extraOptions: Partial<ImapFlowOptions>): Promise<ImapFlow> {
+    const { accessToken, email } = await this.imapOAuthComponent.getCredentials();
+    try {
+      return await this.connect({ accessToken, user: email }, extraOptions);
+    } catch (error) {
+      if (!(error as ImapFlowErrorLike).authenticationFailed) {
+        throw error;
+      }
+    }
+
+    const newCredentials = await this.imapOAuthComponent.getCredentials(accessToken);
+    try {
+      return await this.connect({ accessToken: newCredentials.accessToken, user: newCredentials.email }, extraOptions);
+    } catch (error) {
+      if (!(error as ImapFlowErrorLike).authenticationFailed) {
+        throw error;
+      }
+      const hint = this.imapOAuthComponent.getConfig()?.refusedLoginHint ?? '';
+      throw new EmailProviderAuthenticationError(
+        `The IMAP server ${this.pluginSettingsComponent.settings.imapHost} rejected the sign-in for ${newCredentials.email}${formatServerText(error)}. ${hint}`,
+        { cause: error }
+      );
+    }
+  }
+
+  private async openConnectionWithPassword(extraOptions: Partial<ImapFlowOptions>): Promise<ImapFlow> {
     const settings = this.pluginSettingsComponent.settings;
     const password = this.app.secretStorage.getSecret(settings.emailPasswordSecretKey);
 
@@ -213,21 +271,8 @@ export class ImapProviderDesktopComponent extends ComponentEx implements EmailPr
       );
     }
 
-    const options: ImapFlowOptions = {
-      auth: {
-        pass: password,
-        user: settings.emailAddress
-      },
-      host: settings.imapHost,
-      logger: false,
-      port: settings.imapPort,
-      secure: settings.imapTls,
-      ...extraOptions
-    };
-    const client = new ImapFlow(options);
-
     try {
-      await client.connect();
+      return await this.connect({ pass: password, user: settings.emailAddress }, extraOptions);
     } catch (error) {
       // A rejected login is something the user fixes in the settings, so it is said in their words and shown, rather
       // than left in the console as a bare `Command failed`.
@@ -239,7 +284,6 @@ export class ImapProviderDesktopComponent extends ComponentEx implements EmailPr
       }
       throw error;
     }
-    return client;
   }
 
   private async withConnection<T>(callback: (client: ImapFlow) => Promise<T>): Promise<T> {

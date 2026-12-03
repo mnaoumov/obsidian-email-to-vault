@@ -11,10 +11,27 @@ export const configs: Linter.Config[] = defineEslintConfigs({
           'obsidianmd/ui/sentence-case': [
             'error',
             {
-              acronyms: ['HTML', 'IMAP', 'TLS', 'SSL'],
-              brands: ['Mail.tm']
+              acronyms: ['HTML', 'ID', 'IMAP', 'TLS', 'SSL'],
+              // The quoted words are labels in the Google Cloud console, spelled as they are there.
+              brands: ['Audience', 'Clients', 'Desktop app', 'Google', 'Google Cloud', 'Mail.tm', 'Microsoft', 'Microsoft Entra']
             }
           ]
+        }
+      },
+      {
+        // The OAuth 2.0 parameter names are snake_case, fixed by the RFCs.
+        files: ['src/providers/imap/oauth/*.ts'],
+        rules: {
+          camelcase: 'off'
+        }
+      },
+      {
+        // Desktop only: loaded through a dynamic import that a `Platform.isDesktop` check guards. Node's `http` is the only
+        // way to receive the loopback redirect, and esbuild keeps a dynamic `import('node:http')` the renderer cannot resolve.
+        files: ['src/providers/imap/oauth/oauth-loopback-listener.ts'],
+        rules: {
+          'import-x/no-nodejs-modules': 'off',
+          'obsidianmd/no-nodejs-modules': 'off'
         }
       },
       {

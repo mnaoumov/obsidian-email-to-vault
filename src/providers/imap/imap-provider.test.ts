@@ -24,8 +24,10 @@ import type {
   EmailMessageSummary
 } from '../email-provider-types.ts';
 import type { EmailProvider } from '../email-provider.ts';
+import type { ImapOAuthComponent } from './oauth/imap-oauth-component.ts';
 
 import { ImapProviderComponent } from './imap-provider.ts';
+import { ImapSignInMethod } from './imap-sign-in-method.ts';
 
 const mocks = vi.hoisted(() => ({
   mockDesktopProvider: {
@@ -63,6 +65,7 @@ const mocks = vi.hoisted(() => ({
     testConnection: vi.fn(async () => noopAsync()),
     watchNewMessages: vi.fn((_onNewMessages: () => void): () => void => mocks.mockStopWatch)
   } satisfies EmailProvider,
+  mockGetSignedInEmail: vi.fn((): null | string => null),
   mockMobileProvider: {
     archiveMessage: vi.fn(async () => noopAsync()),
     deleteMessage: vi.fn(async () => noopAsync()),
@@ -98,6 +101,7 @@ const mocks = vi.hoisted(() => ({
     testConnection: vi.fn(async () => noopAsync()),
     watchNewMessages: vi.fn((_onNewMessages: () => void): () => void => mocks.mockStopWatch)
   } satisfies EmailProvider,
+  mockOnSessionChanged: vi.fn((_handler: () => void): () => void => vi.fn()),
   mockStopWatch: vi.fn()
 }));
 
@@ -143,6 +147,13 @@ function createMockApp(): App {
   return strictProxy<App>({});
 }
 
+function createMockImapOAuthComponent(): ImapOAuthComponent {
+  return strictProxy<ImapOAuthComponent>({
+    getSignedInEmail: mocks.mockGetSignedInEmail,
+    onSessionChanged: mocks.mockOnSessionChanged
+  });
+}
+
 function createMockPluginSettingsComponent(): PluginSettingsComponent {
   return createMockSettings().pluginSettingsComponent;
 }
@@ -155,6 +166,7 @@ function createMockSettings(overrides: Partial<PluginSettings> = {}): MockSettin
   let saveSettingsCallback: null | SaveSettingsCallback = null;
   const values: Partial<PluginSettings> = {
     emailAddress: 'user@example.com',
+    imapSignInMethod: ImapSignInMethod.Password,
     shouldWatchImapMailbox: true,
     ...overrides
   };
@@ -192,6 +204,7 @@ describe('ImapProvider', () => {
     it('should create desktop provider when on desktop', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -208,6 +221,7 @@ describe('ImapProvider', () => {
 
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -224,6 +238,7 @@ describe('ImapProvider', () => {
     it('should delegate getMessages to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -237,6 +252,7 @@ describe('ImapProvider', () => {
     it('should delegate getMessage to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -250,6 +266,7 @@ describe('ImapProvider', () => {
     it('should delegate downloadAttachment to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -263,6 +280,7 @@ describe('ImapProvider', () => {
     it('should delegate downloadMessageSource to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -276,6 +294,7 @@ describe('ImapProvider', () => {
     it('should delegate markMessageAsSeen to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -289,6 +308,7 @@ describe('ImapProvider', () => {
     it('should delegate testConnection to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -302,6 +322,7 @@ describe('ImapProvider', () => {
     it('should delegate archiveMessage to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -315,6 +336,7 @@ describe('ImapProvider', () => {
     it('should delegate deleteMessage to platform provider', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });
@@ -335,6 +357,7 @@ describe('ImapProvider', () => {
       const mockSettings = createMockSettings(overrides);
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: mockSettings.pluginSettingsComponent
       });
@@ -366,6 +389,7 @@ describe('ImapProvider', () => {
       const mockSettings = createMockSettings();
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: mockSettings.pluginSettingsComponent
       });
@@ -391,6 +415,17 @@ describe('ImapProvider', () => {
       provider.watchNewMessages(vi.fn());
 
       expect(mocks.mockDesktopProvider.watchNewMessages).not.toHaveBeenCalled();
+    });
+
+    it('should watch with OAuth only while signed in, and start again when the session changes', async () => {
+      const { provider } = await createLoadedProvider({ imapSignInMethod: ImapSignInMethod.Google });
+      provider.watchNewMessages(vi.fn());
+      expect(mocks.mockDesktopProvider.watchNewMessages).not.toHaveBeenCalled();
+
+      mocks.mockGetSignedInEmail.mockReturnValueOnce('user@gmail.com');
+      mocks.mockOnSessionChanged.mock.lastCall?.[0]();
+
+      expect(mocks.mockDesktopProvider.watchNewMessages).toHaveBeenCalledOnce();
     });
 
     it('should reopen the watch when a connection setting changes', async () => {
@@ -437,6 +472,7 @@ describe('ImapProvider', () => {
     it('should throw when accessing platform provider before onload', async () => {
       const provider = new ImapProviderComponent({
         app: createMockApp(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
         pluginSettingsComponent: createMockPluginSettingsComponent()
       });

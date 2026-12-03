@@ -24,7 +24,7 @@ caption: Use IMAP with Outlook's server
 await require('/demoSetup.ts').useImapServer(app, 'outlook.office365.com');
 ```
 
-**Step 2 — enter your login.** Open the settings and fill in **Email address** and **Email password**. **This step is yours**: the password goes into Obsidian's secret storage, and no button types it for you.
+**Step 2 — enter your login.** Open the settings and fill in **Email address** and **Email password**, or choose another **Sign-in method** (see the section "Sign in with Google or Microsoft" below). **This step is yours**: the password goes into Obsidian's secret storage, and no button types it for you.
 
 ```code-button
 ---
@@ -80,6 +80,8 @@ await require('/demoSetup.ts').useMailTmProvider(app);
      - leave enabled for a secure connection.
    - **Mailbox**
      - the folder to read, e.g. `INBOX`.
+   - **Sign-in method**
+     - **Password**, or **Sign in with Google** / **Sign in with Microsoft** (see below).
    - **Email address**
      - your login username.
    - **Email password**
@@ -88,9 +90,20 @@ await require('/demoSetup.ts').useMailTmProvider(app);
 5. Leave **Watch for new mail** on to have new mail saved within seconds of arriving: the plugin keeps one connection open on **Mailbox** and imports as soon as the server announces a new message (IMAP IDLE). Turn it off to rely on the automatic check alone.
 6. Run a fetch command (see [03 Email notes and commands](<./03 Email notes and commands.md>)) or wait for the automatic check. Matching emails become notes in your vault.
 
+## Sign in with Google or Microsoft
+
+Instead of a password, the plugin can use OAuth 2.0: you sign in in your own browser, and the plugin gets a token it can only use for mail. Outlook.com, Hotmail and Microsoft 365 accept nothing else over IMAP. Gmail also accepts an app password.
+
+1. Set **Sign-in method** to **Sign in with Google** or **Sign in with Microsoft**. The server host, port and TLS are filled in, unless you had entered a server of your own.
+2. Under **Advanced**, enter a **Client ID**, and for Google also its **Client secret**. The settings list the steps to get them, once per account you own.
+3. Press **Sign in**, finish in the browser, and return to Obsidian. The plugin fills in the email address and tests the connection. **Cancel sign-in** stops waiting; after 5 minutes it stops by itself.
+4. **Sign out** forgets the sign-in on this device. Google is also told to revoke it. Microsoft has no such call, so the notice says where to remove the app.
+
+The sign-in is kept in this device's secret storage, so each device signs in separately. If it expires or is revoked, the plugin asks you to sign in again. A Google app left in **Testing** ends every sign-in after 7 days, so publish yours.
+
 ## Notes
 
 - A live connection to your mail server is required; if the plugin cannot reach the server or the credentials are wrong, the fetch fails with a notice and no notes are created.
 - With **Watch for new mail** on, the automatic check still runs on its interval, and catches anything that arrived while the watching connection was down. A dropped connection is reopened by itself, after a growing delay; a rejected login stops the watching until a connection setting is changed, so a wrong password is not retried over and over.
-- Your password never leaves your machine except to authenticate with your own mail server.
+- Your password never leaves your machine except to authenticate with your own mail server. With a Google or Microsoft sign-in, the plugin never sees it.
 - Fine-tune how notes are named and formatted in [03 Email notes and commands](<./03 Email notes and commands.md>) and [04 Settings](<./04 Settings.md>).

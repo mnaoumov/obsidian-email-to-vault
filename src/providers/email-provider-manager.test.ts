@@ -18,6 +18,7 @@ import {
 import type { PluginSettingsComponent } from '../plugin-settings-component.ts';
 import type { PluginSettings } from '../plugin-settings.ts';
 import type { EmailMessageFull } from './email-provider-types.ts';
+import type { ImapOAuthComponent } from './imap/oauth/imap-oauth-component.ts';
 import type { MailTmDomainManager } from './mail-tm/mail-tm-domain-manager.ts';
 
 import { EmailProviderManagerComponent } from './email-provider-manager.ts';
@@ -146,6 +147,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -161,6 +163,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.Imap);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -176,6 +179,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -193,6 +197,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent, triggerSaveSettings } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -215,6 +220,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent, triggerSaveSettings } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -242,6 +248,7 @@ describe('EmailProviderManager', () => {
       const result = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -274,6 +281,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -316,6 +324,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -332,6 +341,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -348,6 +358,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -364,6 +375,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -380,6 +392,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -396,6 +409,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -412,6 +426,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -428,6 +443,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -444,6 +460,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -459,6 +476,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),
@@ -472,6 +490,7 @@ describe('EmailProviderManager', () => {
       const { pluginSettingsComponent } = createMockPluginSettingsComponent(EmailProviderType.MailTm);
       const manager = new EmailProviderManagerComponent({
         app: createMockApp(),
+        imapOAuthComponent: strictProxy<ImapOAuthComponent>({}),
         mailTmDomainManager: createMockMailTmDomainManager(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({}),

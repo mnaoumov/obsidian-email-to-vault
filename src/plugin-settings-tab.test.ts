@@ -35,11 +35,14 @@ import type { EmailCheckerComponent } from './email-checker.ts';
 import type { PluginSettingsComponent } from './plugin-settings-component.ts';
 import type { Plugin } from './plugin.ts';
 import type { EmailProviderManagerComponent } from './providers/email-provider-manager.ts';
+import type { ImapOAuthComponent } from './providers/imap/oauth/imap-oauth-component.ts';
 import type { MailTmProviderComponent } from './providers/mail-tm/mail-tm-provider.ts';
 
 import { PluginSettingsTab } from './plugin-settings-tab.ts';
 import { PluginSettings } from './plugin-settings.ts';
 import { EmailProviderType } from './providers/email-provider-type.ts';
+import { ImapSignInMethod } from './providers/imap/imap-sign-in-method.ts';
+import { getOAuthProviderConfig } from './providers/imap/oauth/oauth-provider-config.ts';
 
 const mockShowNotice = vi.fn();
 
@@ -106,6 +109,24 @@ function createMockEmailProviderManager(mailTmProvider?: MailTmProviderComponent
   });
 }
 
+function createMockImapOAuthComponent(overrides?: Partial<ImapOAuthComponent>): ImapOAuthComponent {
+  return strictProxy<ImapOAuthComponent>({
+    cancelSignIn: vi.fn(),
+    getClientSecret: vi.fn(() => 'client-secret'),
+    getConfig: vi.fn(() => null),
+    getSignedInEmail: vi.fn(() => null),
+    isClientMissing: vi.fn(() => false),
+    isSigningIn: false,
+    setClientSecret: vi.fn(),
+    signIn: vi.fn(async () => {
+      await noopAsync();
+      return true;
+    }),
+    signOut: vi.fn(async () => noopAsync()),
+    ...overrides
+  });
+}
+
 function createMockMailTmProvider(isPasswordRejected = false): MailTmProviderComponent {
   return strictProxy<MailTmProviderComponent>({
     isPasswordRejected,
@@ -161,6 +182,7 @@ function createTab(overrides?: MockPluginSettingsComponentOverrides, mailTmProvi
   return new PluginSettingsTab({
     emailChecker: createMockEmailChecker(),
     emailProviderManager: createMockEmailProviderManager(mailTmProvider),
+    imapOAuthComponent: createMockImapOAuthComponent(),
     plugin: createMockPlugin(),
     pluginId: 'email-to-vault',
     pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -235,6 +257,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: manager,
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -252,6 +275,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: manager,
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -366,6 +390,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -387,6 +412,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -408,6 +434,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -468,6 +495,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -490,6 +518,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -514,6 +543,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -532,6 +562,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -561,6 +592,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(createMockMailTmProvider(true)),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -584,6 +616,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -608,6 +641,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -630,6 +664,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: manager,
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -648,6 +683,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker: createMockEmailChecker(),
         emailProviderManager: manager,
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin,
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -684,6 +720,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker,
         emailProviderManager: manager,
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -704,6 +741,7 @@ describe('PluginSettingsTab', () => {
       const tab = new PluginSettingsTab({
         emailChecker,
         emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent: createMockImapOAuthComponent(),
         plugin: createMockPlugin(),
         pluginId: 'email-to-vault',
         pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
@@ -730,6 +768,203 @@ describe('PluginSettingsTab', () => {
       renderRows(tab);
 
       expect(ButtonComponent.prototype.setButtonText).not.toHaveBeenCalledWith('Test connection');
+    });
+  });
+
+  describe('OAuth sign-in', () => {
+    interface OAuthTab {
+      readonly emailChecker: EmailCheckerComponent;
+      readonly imapOAuthComponent: ImapOAuthComponent;
+      readonly settings: PluginSettings;
+      readonly tab: PluginSettingsTab;
+    }
+
+    function createOAuthTab(method: ImapSignInMethod, overrides?: Partial<ImapOAuthComponent>): OAuthTab {
+      const emailChecker = createMockEmailChecker();
+      const imapOAuthComponent = createMockImapOAuthComponent({ getConfig: vi.fn(() => getOAuthProviderConfig(method)), ...overrides });
+      const settings = new PluginSettings();
+      const pluginSettingsComponent = createMockPluginSettingsComponent({
+        editAndSave: vi.fn(async (edit: (s: PluginSettings) => unknown) => {
+          await edit(settings);
+        }),
+        emailProviderType: EmailProviderType.Imap
+      });
+      const tab = new PluginSettingsTab({
+        emailChecker,
+        emailProviderManager: createMockEmailProviderManager(),
+        imapOAuthComponent,
+        plugin: createMockPlugin(),
+        pluginId: 'email-to-vault',
+        pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
+        pluginSettingsComponent
+      });
+      tab.refresh = vi.fn();
+      tab.refreshDomState = vi.fn();
+      return { emailChecker, imapOAuthComponent, settings, tab };
+    }
+
+    async function triggerChanged(propertyName: keyof PluginSettings): Promise<void> {
+      const bindCall = ensureNonNullable(bindSpy.mock.calls.find((call) => call[0].propertyName === propertyName));
+      await ensureNonNullable(bindCall[0].onChanged)('', '');
+    }
+
+    function getVisibleRowNames(tab: PluginSettingsTab): string[] {
+      const group = ensureNonNullable(tab.getSettingDefinitions().find((item) => 'heading' in item && item.heading === 'IMAP'));
+      const rows = castTo<SettingDefinition[]>('items' in group ? group.items : []);
+      return rows.filter((row) => typeof row.visible === 'function' ? row.visible() : row.visible !== false).map((row) => row.name);
+    }
+
+    async function clickButton(text: string): Promise<void> {
+      const setButtonTextSpy = vi.mocked(ButtonComponent.prototype.setButtonText);
+      const index = setButtonTextSpy.mock.calls.findIndex((call) => call[0] === text);
+      const clickIndex = buttonOnClickSpy.mock.contexts.indexOf(ensureNonNullable(setButtonTextSpy.mock.contexts[index]));
+      await ensureNonNullable(buttonOnClickSpy.mock.calls[clickIndex])[0](new MouseEvent('click'));
+    }
+
+    beforeEach(() => {
+      vi.spyOn(ButtonComponent.prototype, 'setButtonText');
+    });
+
+    it('should show the password rows, and no sign-in row, for the password method', () => {
+      const { tab } = createOAuthTab(ImapSignInMethod.Password);
+
+      const names = getVisibleRowNames(tab);
+
+      expect(names).toContain('Email password');
+      expect(names).not.toContain('Advanced');
+    });
+
+    it('should show the sign-in row, with the advanced fields collapsed, when signed out', () => {
+      const { tab } = createOAuthTab(ImapSignInMethod.Google);
+
+      const names = getVisibleRowNames(tab);
+
+      expect(names).toContain('Sign in with Google');
+      expect(names).toContain('Advanced');
+      expect(names).not.toContain('Client ID');
+      expect(names).not.toContain('Email address');
+      expect(names).not.toContain('Email password');
+    });
+
+    it('should open the advanced fields when a client has to be entered, with a secret for Google only', () => {
+      const isClientMissing = vi.fn(() => true);
+      const google = createOAuthTab(ImapSignInMethod.Google, { isClientMissing });
+      const microsoft = createOAuthTab(ImapSignInMethod.Microsoft, { isClientMissing });
+
+      expect(getVisibleRowNames(google.tab)).toEqual(expect.arrayContaining(['Client ID', 'Client secret']));
+      expect(getVisibleRowNames(microsoft.tab)).toContain('Client ID');
+      expect(getVisibleRowNames(microsoft.tab)).not.toContain('Client secret');
+    });
+
+    it('should show and hide the advanced fields', async () => {
+      const { tab } = createOAuthTab(ImapSignInMethod.Google);
+      renderRows(tab);
+
+      await clickButton('Show');
+      expect(getVisibleRowNames(tab)).toContain('Client ID');
+      expect(ButtonComponent.prototype.setButtonText).toHaveBeenLastCalledWith('Hide');
+
+      await clickButton('Show');
+      expect(getVisibleRowNames(tab)).not.toContain('Client ID');
+      expect(tab.refreshDomState).toHaveBeenCalledTimes(2);
+    });
+
+    it('should label the advanced button as open when the fields are open', () => {
+      const { tab } = createOAuthTab(ImapSignInMethod.Microsoft, { isClientMissing: vi.fn(() => true) });
+
+      renderRows(tab);
+
+      expect(ButtonComponent.prototype.setButtonText).toHaveBeenCalledWith('Hide');
+    });
+
+    it('should say the client ID may stay empty when the plugin ships one', () => {
+      const config = ensureNonNullable(getOAuthProviderConfig(ImapSignInMethod.Microsoft));
+      const { tab } = createOAuthTab(ImapSignInMethod.Microsoft, { getConfig: vi.fn(() => ({ ...config, builtInClientId: 'built-in' })) });
+
+      renderRows(tab);
+
+      expect(tab.containerEl.textContent).toContain('Leave empty to use the plugin\'s own client');
+    });
+
+    it('should sign in and then test the connection', async () => {
+      const { emailChecker, imapOAuthComponent, tab } = createOAuthTab(ImapSignInMethod.Google);
+      renderRows(tab);
+
+      await clickButton('Sign in');
+
+      expect(imapOAuthComponent.signIn).toHaveBeenCalledOnce();
+      expect(tab.refresh).toHaveBeenCalledTimes(2);
+      expect(emailChecker.testConnection).toHaveBeenCalledOnce();
+    });
+
+    it('should not test the connection when the sign-in failed', async () => {
+      const { emailChecker, tab } = createOAuthTab(ImapSignInMethod.Google, { signIn: vi.fn().mockResolvedValue(false) });
+      renderRows(tab);
+
+      await clickButton('Sign in');
+
+      expect(emailChecker.testConnection).not.toHaveBeenCalled();
+    });
+
+    it('should offer to cancel a sign-in that is waiting', async () => {
+      const { imapOAuthComponent, tab } = createOAuthTab(ImapSignInMethod.Google, { isSigningIn: true });
+      renderRows(tab);
+
+      await clickButton('Cancel sign-in');
+
+      expect(imapOAuthComponent.cancelSignIn).toHaveBeenCalledOnce();
+    });
+
+    it('should show who is signed in, and sign out', async () => {
+      const { imapOAuthComponent, tab } = createOAuthTab(ImapSignInMethod.Microsoft, { getSignedInEmail: vi.fn(() => 'user@outlook.com') });
+      renderRows(tab);
+
+      expect(getVisibleRowNames(tab)).toContain('Signed in');
+      expect(tab.containerEl.textContent).toContain('Signed in as user@outlook.com');
+      expect(getVisibleRowNames(tab)).not.toContain('Sign in with Microsoft');
+      await clickButton('Sign out');
+
+      expect(imapOAuthComponent.signOut).toHaveBeenCalledOnce();
+      expect(tab.refresh).toHaveBeenCalledOnce();
+    });
+
+    it('should fill in the server and the address of the chosen method', async () => {
+      const { settings, tab } = createOAuthTab(ImapSignInMethod.Microsoft, { getSignedInEmail: vi.fn(() => 'user@outlook.com') });
+      settings.imapHost = 'imap.gmail.com';
+      settings.imapPort = 143;
+      settings.imapTls = false;
+      renderRows(tab);
+
+      await triggerChanged('imapSignInMethod');
+
+      expect(settings).toMatchObject({ emailAddress: 'user@outlook.com', imapHost: 'outlook.office365.com', imapPort: 993, imapTls: true });
+      expect(tab.refresh).toHaveBeenCalledOnce();
+    });
+
+    it('should keep a server the user typed, and change nothing for the password method', async () => {
+      const google = createOAuthTab(ImapSignInMethod.Google);
+      google.settings.imapHost = 'imap.example.com';
+      renderRows(google.tab);
+      await triggerChanged('imapSignInMethod');
+      bindSpy.mockClear();
+      const password = createOAuthTab(ImapSignInMethod.Password);
+      renderRows(password.tab);
+      await triggerChanged('imapSignInMethod');
+
+      expect(google.settings.imapHost).toBe('imap.example.com');
+      expect(password.settings.imapHost).toBe('');
+    });
+
+    it('should show the sign-in state again when the client changes', async () => {
+      const { imapOAuthComponent, tab } = createOAuthTab(ImapSignInMethod.Google);
+      renderRows(tab);
+
+      await triggerChanged('imapGoogleClientId');
+      const onChange = ensureNonNullable(passwordOnChangeSpy.mock.calls[0])[0];
+      onChange('new-secret');
+
+      expect(imapOAuthComponent.setClientSecret).toHaveBeenCalledWith('new-secret');
+      expect(tab.refreshDomState).toHaveBeenCalledTimes(2);
     });
   });
 });
