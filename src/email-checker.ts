@@ -13,6 +13,7 @@ import type { EmailProvider } from './providers/email-provider.ts';
 import { INITIAL_EMAIL_CHECK_STATUS } from './email-check-status.ts';
 import { EmailProviderAuthenticationError } from './providers/email-provider-authentication-error.ts';
 import { EmailProviderRateLimitError } from './providers/email-provider-rate-limit-error.ts';
+import { EmailProviderServerError } from './providers/email-provider-server-error.ts';
 import { EmailProviderType } from './providers/email-provider-type.ts';
 import { getTransientNetworkErrorCode } from './transient-network-error.ts';
 
@@ -31,10 +32,14 @@ interface ErrorWithResponseText extends Error {
   readonly responseText?: unknown;
 }
 
-interface ScheduledTransientFailure {
+interface TransientFailure {
+  // The notice for a command the user ran.
+  readonly notice: string;
   // What happened, completing "the scheduled email check ...".
   readonly reason: string;
   readonly retryAfterInMilliseconds: null | number;
+  // What happened, for the one line the status bar has room for.
+  readonly statusText: string;
 }
 export class EmailCheckerComponent extends ComponentEx {
   private consecutiveScheduledTransientFailures = 0;
@@ -137,18 +142,11 @@ export class EmailCheckerComponent extends ComponentEx {
     try {
       await this.showAuthenticationErrors(() => this.checkEmailsUnguarded());
     } catch (error) {
-      if (error instanceof EmailProviderRateLimitError) {
-        this.recordScheduledTransientFailure({
-          reason: `was refused by the ${this.getProviderName()} server for asking too often (HTTP 429)`,
-          retryAfterInMilliseconds: error.retryAfterInMilliseconds
-        });
-        return;
-      }
-      const code = getTransientNetworkErrorCode(error);
-      if (code === null) {
+      const failure = this.getTransientFailure(error);
+      if (failure === null) {
         throw error;
       }
-      this.recordScheduledTransientFailure({ reason: `could not reach the ${this.getProviderName()} server (${code})`, retryAfterInMilliseconds: null });
+      this.recordScheduledTransientFailure(failure);
       return;
     }
 
@@ -165,7 +163,7 @@ export class EmailCheckerComponent extends ComponentEx {
     await this.checkEmailsInBackground();
   }
 
-  // A scheduled check that hits a dropped connection is not an error: it logs one warning per run of failures, shows
+  // A scheduled check that hits a dropped connection, a rate limit or a failing server is not an error: it logs one warning per run of failures, shows
   // no notice, and the next tick tries again. Repeated failures back off, so an offline device is not polled at the
   // full rate. Authentication errors are still shown, and any other error still propagates.
   private async checkEmailsOnSchedule(): Promise<void> {
@@ -227,12 +225,9 @@ export class EmailCheckerComponent extends ComponentEx {
     if (error instanceof EmailProviderAuthenticationError) {
       return error.message;
     }
-    if (error instanceof EmailProviderRateLimitError) {
-      return `the ${this.getProviderName()} server refused the request because it was asked too often (HTTP 429)`;
-    }
-    const code = getTransientNetworkErrorCode(error);
-    if (code !== null) {
-      return `could not reach the ${this.getProviderName()} server (${code})`;
+    const failure = this.getTransientFailure(error);
+    if (failure !== null) {
+      return failure.statusText;
     }
     return error instanceof Error ? error.message : 'an unexpected error, see the developer console';
   }
@@ -248,6 +243,41 @@ export class EmailCheckerComponent extends ComponentEx {
     return this.pluginSettingsComponent.settings.emailProviderType === EmailProviderType.Imap ? 'IMAP' : 'Mail.tm';
   }
 
+  // Recognizes a failure that says nothing about the plugin or the mailbox, so trying again later is the whole answer.
+  private getTransientFailure(error: unknown): null | TransientFailure {
+    const server = `the ${this.getProviderName()} server`;
+    if (error instanceof EmailProviderRateLimitError) {
+      const { retryAfterInMilliseconds } = error;
+      return {
+        notice: `The ${this.getProviderName()} server refused the request because it was asked too often (HTTP 429). Try again ${formatRetryAfter(retryAfterInMilliseconds)}.`,
+        reason: `was refused by ${server} for asking too often (HTTP 429)`,
+        retryAfterInMilliseconds,
+        statusText: `${server} refused the request because it was asked too often (HTTP 429)`
+      };
+    }
+    if (error instanceof EmailProviderServerError) {
+      const { retryAfterInMilliseconds, status } = error;
+      const problem = `${server} failed (HTTP ${String(status)})`;
+      return {
+        notice: `The ${this.getProviderName()} server failed (HTTP ${String(status)}). Try again ${formatRetryAfter(retryAfterInMilliseconds)}.`,
+        reason: `was skipped: ${problem}`,
+        retryAfterInMilliseconds,
+        statusText: problem
+      };
+    }
+    const code = getTransientNetworkErrorCode(error);
+    if (code === null) {
+      return null;
+    }
+    const problem = `could not reach ${server} (${code})`;
+    return {
+      notice: `Could not reach ${server} (${code}). Check your internet connection and try again.`,
+      reason: problem,
+      retryAfterInMilliseconds: null,
+      statusText: problem
+    };
+  }
+
   // Deleting still wins over archiving, and Mail.tm has no folders to archive to.
   private isArchiveMode(): boolean {
     const settings = this.pluginSettingsComponent.settings;
@@ -255,7 +285,7 @@ export class EmailCheckerComponent extends ComponentEx {
   }
 
   // The skip is the backoff, stretched when the server asked for a longer wait than that (`Retry-After`).
-  private recordScheduledTransientFailure(failure: ScheduledTransientFailure): void {
+  private recordScheduledTransientFailure(failure: TransientFailure): void {
     this.consecutiveScheduledTransientFailures++;
     const backoffFactor = Math.min(SCHEDULED_BACKOFF_GROWTH_FACTOR ** (this.consecutiveScheduledTransientFailures - 1), MAX_SCHEDULED_BACKOFF_FACTOR);
     const retryAfterFactor = failure.retryAfterInMilliseconds === null
@@ -346,24 +376,16 @@ export class EmailCheckerComponent extends ComponentEx {
     }
   }
 
-  // A command the user ran must say that it failed, and a dropped connection is not a bug to leave in the console.
+  // A command the user ran must say that it failed, and a transient failure is not a bug to leave in the console.
   private async showExpectedErrors(action: () => Promise<void>): Promise<void> {
     try {
       await this.showAuthenticationErrors(action);
     } catch (error) {
-      if (error instanceof EmailProviderRateLimitError) {
-        this.pluginNoticeComponent.showNotice(
-          `The ${this.getProviderName()} server refused the request because it was asked too often (HTTP 429). Try again ${formatRetryAfter(error.retryAfterInMilliseconds)}.`
-        );
-        return;
-      }
-      const code = getTransientNetworkErrorCode(error);
-      if (code === null) {
+      const failure = this.getTransientFailure(error);
+      if (failure === null) {
         throw error;
       }
-      this.pluginNoticeComponent.showNotice(
-        `Could not reach the ${this.getProviderName()} server (${code}). Check your internet connection and try again.`
-      );
+      this.pluginNoticeComponent.showNotice(failure.notice);
     }
   }
 

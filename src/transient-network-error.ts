@@ -6,6 +6,8 @@
  */
 
 // Chromium's error names, which `requestUrl` puts in its message as `net::ERR_<name>` (Mail.tm, IMAP on mobile).
+// `SSL_PROTOCOL_ERROR` is a broken handshake, typical of a VPN or proxy switching; a certificate error (`CERT_*`) is not
+// transient, since it can mean an intercepted connection.
 const TRANSIENT_CHROMIUM_ERROR_NAMES = new Set([
   'ADDRESS_UNREACHABLE',
   'CONNECTION_ABORTED',
@@ -14,13 +16,22 @@ const TRANSIENT_CHROMIUM_ERROR_NAMES = new Set([
   'CONNECTION_REFUSED',
   'CONNECTION_RESET',
   'CONNECTION_TIMED_OUT',
+  'DNS_TIMED_OUT',
   'EMPTY_RESPONSE',
+  'HTTP2_PING_FAILED',
+  'HTTP2_PROTOCOL_ERROR',
+  'INCOMPLETE_CHUNKED_ENCODING',
   'INTERNET_DISCONNECTED',
   'NAME_NOT_RESOLVED',
   'NAME_RESOLUTION_FAILED',
   'NETWORK_CHANGED',
   'NETWORK_IO_SUSPENDED',
-  'TIMED_OUT'
+  'PROXY_CONNECTION_FAILED',
+  'QUIC_PROTOCOL_ERROR',
+  'SOCKET_NOT_CONNECTED',
+  'SSL_PROTOCOL_ERROR',
+  'TIMED_OUT',
+  'TUNNEL_CONNECTION_FAILED'
 ]);
 
 // The `code` of Node's socket and DNS errors, and of the connection and timeout errors of `imapflow` (desktop IMAP).
@@ -46,7 +57,7 @@ const TRANSIENT_ERROR_CODES = new Set([
   'UPGRADE_TIMEOUT'
 ]);
 
-const CHROMIUM_ERROR_PATTERN = /net::ERR_(?<name>[A-Z_]+)/u;
+const CHROMIUM_ERROR_PATTERN = /net::ERR_(?<name>[\dA-Z_]+)/u;
 
 /**
  * Returns the code of a transient network failure, looking through the error's `cause` chain.
