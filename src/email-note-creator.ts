@@ -21,6 +21,8 @@ import type {
 } from './providers/email-provider-types.ts';
 import type { EmailProvider } from './providers/email-provider.ts';
 
+import { ensureAttachmentFilenameExtension } from './attachment-filename.ts';
+
 const FORWARD_PREFIX_PATTERN = /^(?:Fwd|FW|I|WG|TR|RV|ENC): ?/i;
 
 const GMAIL_FORWARD_HEADER_PATTERN = /---------- Forwarded message ---------\s*\r?\n(?:.*\r?\n)*?\s*\r?\n/;
@@ -54,6 +56,11 @@ const HEADER_TO_PATTERN = /To: (?<value>.+)/;
 const HEADER_CC_PATTERN = /Cc: (?<value>.+)/;
 const HEADER_DATE_PATTERN = /Date: (?<value>.+)/;
 
+interface CreatedNote {
+  // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Set once the note is created for its first attachment.
+  file: null | TFile;
+}
+
 interface DownloadAttachmentsResult {
   readonly attachmentLinks: string;
   readonly savedAttachments: Map<string, string>;
@@ -85,13 +92,19 @@ interface EmailNoteCreatorConstructorParams {
 }
 
 interface EmailNoteCreatorDownloadAttachmentsParams {
+  readonly ensureNoteExists: () => Promise<void>;
   readonly fullMessage: EmailMessageFull;
+  readonly inlineAttachmentIds: ReadonlySet<string>;
   readonly notePath: string;
   readonly reusableFiles: readonly TFile[];
 }
 
 interface EmailNoteCreatorRenderContentParams {
   readonly emailData?: EmailData;
+  /**
+   * Called before a file is saved beside the note, so the note exists when its attachment folder is worked out.
+   */
+  readonly ensureNoteExists: () => Promise<void>;
   readonly fullMessage: EmailMessageFull;
   readonly getOriginalEmailLink: () => Promise<string>;
   readonly notePath: string;
@@ -124,6 +137,7 @@ interface EmailNoteCreatorSaveAttachmentParams {
 }
 
 interface EmailNoteCreatorSaveOriginalEmailParams {
+  readonly ensureNoteExists: () => Promise<void>;
   readonly messageId: string;
   readonly notePath: string;
   readonly originalEmailFile: TFile | undefined;
@@ -154,6 +168,8 @@ export class EmailNoteCreator {
     const { message, note, originalEmailFile, reusableFiles } = params;
     const fullMessage = await this.emailProvider.getMessage(message.id);
     const content = await this.renderContent({
+      // The note being re-rendered already exists.
+      ensureNoteExists: noopAsync,
       fullMessage,
       getOriginalEmailLink: async (): Promise<string> => {
         await noopAsync();
@@ -173,20 +189,48 @@ export class EmailNoteCreator {
     const basePath = fillTemplate({ emailData, isPathTemplate: true, template: this.pluginSettingsComponent.settings.emailNotePathTemplate });
     const filePath = this.app.vault.getAvailablePath(basePath, 'md');
 
-    const content = await this.renderContent({
-      emailData,
-      fullMessage,
-      getOriginalEmailLink: async (): Promise<string> => this.saveOriginalEmail({ messageId: fullMessage.id, notePath: filePath, originalEmailFile }),
-      notePath: filePath,
-      reusableFiles: []
-    });
+    // An attachment folder is worked out from the note, and a note that does not exist yet cannot be looked up: an
+    // attachment-location plugin then falls back to the active note and files the attachments under it. So the note is
+    // created, empty, before the first file is saved for it, and filled once its content is known.
+    const createdNote: CreatedNote = { file: null };
+    const ensureNoteExists = async (): Promise<void> => {
+      if (createdNote.file) {
+        return;
+      }
+      await this.ensureFolderExists(filePath);
+      const file = await this.app.vault.create(filePath, '');
+      // eslint-disable-next-line require-atomic-updates -- Each caller awaits this before the next file is saved, so no two calls overlap.
+      createdNote.file = file;
+    };
 
-    await this.ensureFolderExists(filePath);
-    return await this.app.vault.create(filePath, content);
+    try {
+      const content = await this.renderContent({
+        emailData,
+        ensureNoteExists,
+        fullMessage,
+        getOriginalEmailLink: async (): Promise<string> => this.saveOriginalEmail({ ensureNoteExists, messageId: fullMessage.id, notePath: filePath, originalEmailFile }),
+        notePath: filePath,
+        reusableFiles: []
+      });
+
+      if (createdNote.file) {
+        await this.app.vault.modify(createdNote.file, content);
+        return createdNote.file;
+      }
+
+      await this.ensureFolderExists(filePath);
+      return await this.app.vault.create(filePath, content);
+    } catch (error) {
+      // An empty note left behind would read as an imported email, and the next check would not import it again.
+      if (createdNote.file) {
+        await this.app.fileManager.trashFile(createdNote.file);
+      }
+      throw error;
+    }
   }
 
   private async downloadAttachments(params: EmailNoteCreatorDownloadAttachmentsParams): Promise<DownloadAttachmentsResult> {
-    const { fullMessage, notePath, reusableFiles } = params;
+    const { ensureNoteExists, fullMessage, inlineAttachmentIds, notePath, reusableFiles } = params;
     const attachments = fullMessage.attachments;
     if (attachments.length === 0) {
       return { attachmentLinks: '', savedAttachments: new Map() };
@@ -196,8 +240,19 @@ export class EmailNoteCreator {
     const savedAttachments = new Map<string, string>();
     for (const attachment of attachments) {
       const data = await this.emailProvider.downloadAttachment({ attachmentId: attachment.id, messageId: fullMessage.id });
-      const filename = await this.findReusableFilename(data, reusableFiles) ?? await this.saveAttachment({ data, filename: attachment.filename, notePath });
-      links.push(`![[${filename}]]`);
+      let filename = await this.findReusableFilename(data, reusableFiles);
+      if (filename === null) {
+        await ensureNoteExists();
+        filename = await this.saveAttachment({
+          data,
+          filename: ensureAttachmentFilenameExtension(attachment.filename, attachment.contentType),
+          notePath
+        });
+      }
+      // The body already shows an inline part where it belongs; listing it again under the attachments doubles it.
+      if (!inlineAttachmentIds.has(attachment.id)) {
+        links.push(`![[${filename}]]`);
+      }
       savedAttachments.set(attachment.id, filename);
     }
 
@@ -269,10 +324,16 @@ export class EmailNoteCreator {
   }
 
   private async renderContent(params: EmailNoteCreatorRenderContentParams): Promise<string> {
-    const { fullMessage, getOriginalEmailLink, notePath, reusableFiles } = params;
+    const { ensureNoteExists, fullMessage, getOriginalEmailLink, notePath, reusableFiles } = params;
     const emailData = params.emailData ?? await this.extractEmailData(fullMessage);
 
-    const { attachmentLinks, savedAttachments } = await this.downloadAttachments({ fullMessage, notePath, reusableFiles });
+    const { attachmentLinks, savedAttachments } = await this.downloadAttachments({
+      ensureNoteExists,
+      fullMessage,
+      inlineAttachmentIds: collectInlineAttachmentIds(emailData.body),
+      notePath,
+      reusableFiles
+    });
     emailData.body = replaceInlineAttachmentRefs(emailData.body, savedAttachments);
 
     const template = this.pluginSettingsComponent.settings.emailNoteTemplate;
@@ -294,7 +355,7 @@ export class EmailNoteCreator {
   }
 
   private async saveOriginalEmail(params: EmailNoteCreatorSaveOriginalEmailParams): Promise<string> {
-    const { messageId, notePath, originalEmailFile } = params;
+    const { ensureNoteExists, messageId, notePath, originalEmailFile } = params;
     if (!this.pluginSettingsComponent.settings.shouldSaveOriginalEmail) {
       return '';
     }
@@ -308,6 +369,8 @@ export class EmailNoteCreator {
     if (source.byteLength === 0) {
       return '';
     }
+
+    await ensureNoteExists();
 
     const noteFilename = extractFilename(notePath);
     const emlFilename = `${noteFilename.slice(0, noteFilename.lastIndexOf('.'))}.eml`;
@@ -391,6 +454,10 @@ function checkIsDataTable(table: Element): boolean {
 
 function cleanHeaderValue(value: string): string {
   return unescapeMarkdown(stripMarkdownFormatting(value.trim()));
+}
+
+function collectInlineAttachmentIds(body: string): Set<string> {
+  return new Set(Array.from(body.matchAll(INLINE_ATTACHMENT_PATTERN), (match) => getMandatoryNamedGroup(match, 'attachId')));
 }
 
 function extractEmailFromRfc822(emlContent: string): EmailData {

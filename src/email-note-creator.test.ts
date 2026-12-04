@@ -1,6 +1,7 @@
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
 import type {
   App as ObsidianApp,
+  TFile,
   TFolder
 } from 'obsidian';
 
@@ -9,6 +10,7 @@ import {
   castTo,
   extractDefaultExportInterop
 } from '@mnaoumov/typescript-lib/object-utils';
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import {
   beforeEach,
@@ -23,7 +25,10 @@ import type {
   EmailMessageFull,
   EmailMessageSummary
 } from './providers/email-provider-types.ts';
-import type { EmailProvider } from './providers/email-provider.ts';
+import type {
+  EmailProvider,
+  EmailProviderDownloadAttachmentParams
+} from './providers/email-provider.ts';
 
 import { EmailNoteCreator } from './email-note-creator.ts';
 import { PluginSettings } from './plugin-settings.ts';
@@ -117,14 +122,19 @@ function createMockApp(): ObsidianApp {
       getAvailablePathForAttachment: vi.fn(async (filename: string) => {
         await noopAsync();
         return `Emails/${filename}`;
-      })
+      }),
+      trashFile: vi.fn()
     },
     vault: {
-      create: vi.fn(),
+      create: vi.fn(async (path: string) => {
+        await noopAsync();
+        return castTo<TFile>({ path });
+      }),
       createBinary: vi.fn(),
       createFolder: vi.fn(),
       getAvailablePath: vi.fn((path: string, extension: string) => `${path}.${extension}`),
-      getFolderByPath: vi.fn(() => null)
+      getFolderByPath: vi.fn(() => null),
+      modify: vi.fn()
     }
   });
 }
@@ -147,6 +157,13 @@ function createMockPluginSettingsComponent(overrides?: MockPluginSettingsOverrid
       shouldStripHiddenElements: overrides?.shouldStripHiddenElements ?? true
     }
   });
+}
+
+// A note with files of its own is created empty before the first one is saved, then filled; any other note is created
+// with its content.
+function getNoteContent(app: ObsidianApp): string {
+  const modifyCall = vi.mocked(app.vault.modify).mock.calls.at(-1);
+  return castTo<string>(modifyCall ? modifyCall[1] : vi.mocked(app.vault.create).mock.calls[0]?.[1]);
 }
 
 describe('EmailNoteCreator', () => {
@@ -1310,10 +1327,7 @@ describe('EmailNoteCreator', () => {
 
       await noteCreator.saveEmailAsNote(createMessage({ subject: 'Fwd: Headers Only' }));
 
-      expect(app.vault.create).toHaveBeenCalledWith(
-        expect.any(String),
-        ' |  | '
-      );
+      expect(getNoteContent(app)).toBe(' |  | ');
     });
 
     it('should extract original email from message/rfc822 attachment', async () => {
@@ -1357,10 +1371,7 @@ describe('EmailNoteCreator', () => {
       await noteCreator.saveEmailAsNote(createMessage({ subject: 'Fwd: Original Subject' }));
 
       expect(emailProvider.downloadAttachment).toHaveBeenCalledWith({ attachmentId: 'att1', messageId: 'msg1' });
-      expect(app.vault.create).toHaveBeenCalledWith(
-        expect.any(String),
-        'original@test.com | dest@test.com | cc@test.com | Original Subject | Original body content'
-      );
+      expect(getNoteContent(app)).toBe('original@test.com | dest@test.com | cc@test.com | Original Subject | Original body content');
     });
 
     it('should use Untitled when subject is empty', async () => {
@@ -1483,10 +1494,7 @@ describe('EmailNoteCreator', () => {
 
       await noteCreator.saveEmailAsNote(createMessage());
 
-      expect(app.vault.create).toHaveBeenCalledWith(
-        expect.any(String),
-        'Body\n![[photo.png]]'
-      );
+      expect(getNoteContent(app)).toBe('Body\n![[photo.png]]');
     });
 
     it('should skip attachments when none present', async () => {
@@ -1699,14 +1707,9 @@ describe('EmailNoteCreator', () => {
 
       await noteCreator.saveEmailAsNote(createMessage());
 
-      expect(app.vault.create).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.stringContaining('![[photo.png]]')
-      );
-      expect(app.vault.create).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.not.stringContaining('attachment:')
-      );
+      const content = getNoteContent(app);
+      expect(content).toContain('![[photo.png]]');
+      expect(content).not.toContain('attachment:');
     });
 
     it('should use alt text when inline attachment ID is not in saved attachments', async () => {
@@ -1785,10 +1788,137 @@ describe('EmailNoteCreator', () => {
 
       await noteCreator.saveEmailAsNote(createMessage());
 
-      expect(app.vault.create).toHaveBeenCalledWith(
-        expect.any(String),
-        '![[photo.png]]'
-      );
+      expect(getNoteContent(app)).toBe('![[photo.png]]');
+    });
+
+    describe('a note with attachments', () => {
+      interface SaveWithAttachmentsParams {
+        readonly attachments: EmailMessageFull['attachments'];
+        readonly downloadAttachment?: EmailProvider['downloadAttachment'];
+        readonly html?: string[];
+        readonly template?: string;
+      }
+
+      async function saveWithAttachments(params: SaveWithAttachmentsParams): Promise<ObsidianApp> {
+        const emailProvider = createMockEmailProvider({
+          downloadAttachment: params.downloadAttachment ?? vi.fn(async () => {
+            await noopAsync();
+            return new ArrayBuffer(8);
+          }),
+          getMessage: vi.fn(async () => {
+            await noopAsync();
+            return { ...createFullMessage(), attachments: params.attachments, hasAttachments: true, html: params.html ?? [] };
+          })
+        });
+        const app = createMockApp();
+        const noteCreator = new EmailNoteCreator({
+          app,
+          emailProvider,
+          pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
+          pluginSettingsComponent: createMockPluginSettingsComponent({
+            emailNotePathTemplate: 'Emails/Note',
+            emailNoteTemplate: params.template ?? '{{body}}\n{{attachments}}'
+          })
+        });
+
+        await noteCreator.saveEmailAsNote(createMessage());
+        return app;
+      }
+
+      it('should create the note before working out where its attachments go, then fill it', async () => {
+        const app = await saveWithAttachments({ attachments: [{ contentType: 'image/png', filename: 'photo.png', id: 'att1' }] });
+
+        expect(app.vault.create).toHaveBeenCalledOnce();
+        expect(app.vault.create).toHaveBeenCalledWith('Emails/Note.md', '');
+        const [createOrder] = vi.mocked(app.vault.create).mock.invocationCallOrder;
+        const [attachmentPathOrder] = vi.mocked(app.fileManager.getAvailablePathForAttachment).mock.invocationCallOrder;
+        expect(createOrder).toBeLessThan(ensureNonNullable(attachmentPathOrder));
+        expect(app.fileManager.getAvailablePathForAttachment).toHaveBeenCalledWith('photo.png', 'Emails/Note.md');
+        expect(app.vault.modify).toHaveBeenCalledWith({ path: 'Emails/Note.md' }, 'body\n![[photo.png]]');
+      });
+
+      it('should give a nameless part the extension of its type', async () => {
+        const app = await saveWithAttachments({
+          attachments: [
+            { contentType: 'image/png', filename: 'noname', id: 'att1' },
+            { contentType: 'application/octet-stream', filename: 'noname', id: 'att2' }
+          ]
+        });
+
+        expect(app.fileManager.getAvailablePathForAttachment).toHaveBeenCalledWith('noname.png', 'Emails/Note.md');
+        expect(app.fileManager.getAvailablePathForAttachment).toHaveBeenCalledWith('noname', 'Emails/Note.md');
+        expect(getNoteContent(app)).toBe('body\n![[noname.png]]\n![[noname]]');
+      });
+
+      it('should not list an inline part again under the attachments', async () => {
+        const app = await saveWithAttachments({
+          attachments: [
+            { contentType: 'image/png', filename: 'logo.png', id: 'ATTACH000001' },
+            { contentType: 'application/pdf', filename: 'doc.pdf', id: 'ATTACH000002' }
+          ],
+          html: ['<div><img src="attachment:ATTACH000001" alt="logo.png"><p>Text</p></div>']
+        });
+
+        expect(getNoteContent(app)).toBe('![[logo.png]]Text\n![[doc.pdf]]');
+      });
+
+      it('should delete the note it created when saving an attachment fails', async () => {
+        const downloadAttachment = vi.fn(async (params: EmailProviderDownloadAttachmentParams) => {
+          await noopAsync();
+          if (params.attachmentId === 'att2') {
+            throw new Error('download failed');
+          }
+          return new ArrayBuffer(8);
+        });
+
+        const app = createMockApp();
+        const noteCreator = new EmailNoteCreator({
+          app,
+          emailProvider: createMockEmailProvider({
+            downloadAttachment,
+            getMessage: vi.fn(async () => {
+              await noopAsync();
+              return {
+                ...createFullMessage(),
+                attachments: [
+                  { contentType: 'image/png', filename: 'a.png', id: 'att1' },
+                  { contentType: 'image/png', filename: 'b.png', id: 'att2' }
+                ],
+                hasAttachments: true
+              };
+            })
+          }),
+          pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
+          pluginSettingsComponent: createMockPluginSettingsComponent({ emailNotePathTemplate: 'Emails/Note' })
+        });
+
+        await expect(noteCreator.saveEmailAsNote(createMessage())).rejects.toThrow('download failed');
+        expect(app.fileManager.trashFile).toHaveBeenCalledWith({ path: 'Emails/Note.md' });
+        expect(app.vault.modify).not.toHaveBeenCalled();
+      });
+
+      it('should not delete anything when it fails before the note exists', async () => {
+        const app = createMockApp();
+        const noteCreator = new EmailNoteCreator({
+          app,
+          emailProvider: createMockEmailProvider({
+            downloadAttachment: vi.fn(async () => {
+              await noopAsync();
+              throw new Error('download failed');
+            }),
+            getMessage: vi.fn(async () => {
+              await noopAsync();
+              return { ...createFullMessage(), attachments: [{ contentType: 'image/png', filename: 'a.png', id: 'att1' }], hasAttachments: true };
+            })
+          }),
+          pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice: mockShowNotice }),
+          pluginSettingsComponent: createMockPluginSettingsComponent()
+        });
+
+        await expect(noteCreator.saveEmailAsNote(createMessage())).rejects.toThrow('download failed');
+        expect(app.vault.create).not.toHaveBeenCalled();
+        expect(app.fileManager.trashFile).not.toHaveBeenCalled();
+      });
     });
 
     it('should use fallback name when inline attachment has empty alt', async () => {
@@ -2318,7 +2448,7 @@ describe('EmailNoteCreator', () => {
 
       await noteCreator.saveEmailAsNote(createMessage());
 
-      return { app, content: vi.mocked(app.vault.create).mock.calls[0]?.[1], emailProvider };
+      return { app, content: getNoteContent(app), emailProvider };
     }
 
     it('should not download the source when the setting is off', async () => {
