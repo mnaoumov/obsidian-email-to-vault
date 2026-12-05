@@ -50,9 +50,9 @@ interface FakeItem extends Component {
 }
 
 interface Harness {
-  readonly checkEmails: ReturnType<typeof vi.fn>;
   readonly component: EmailCheckStatusBarComponent;
   readonly items: FakeItem[];
+  readonly mockedCheckEmails: ReturnType<typeof vi.fn>;
   readonly renderItem: (el: HTMLElement) => void;
   readonly setStatus: (status: EmailCheckStatus) => void;
   readonly settings: PluginSettings;
@@ -68,10 +68,10 @@ function createHarness(settingsOverrides?: Partial<PluginSettings>): Harness {
   let status = INITIAL_EMAIL_CHECK_STATUS;
   let statusChangedHandler: (() => void) | null = null;
   let saveSettingsHandler: (() => Promise<void>) | null = null;
-  const checkEmails = vi.fn(noopAsync);
+  const mockedCheckEmails = vi.fn(noopAsync);
 
   const emailChecker = strictProxy<EmailCheckerComponent>({
-    checkEmails,
+    checkEmails: mockedCheckEmails,
     getStatus: () => status,
     onStatusChanged: (handler: () => void) => {
       statusChangedHandler = handler;
@@ -105,9 +105,9 @@ function createHarness(settingsOverrides?: Partial<PluginSettings>): Harness {
   component.load();
 
   return {
-    checkEmails,
     component,
     items,
+    mockedCheckEmails,
     renderItem(el: HTMLElement): void {
       const render = renderCallbacks.at(-1);
       if (!render) {
@@ -178,7 +178,7 @@ describe('EmailCheckStatusBarComponent', () => {
   });
 
   it('should check emails on a click, with one handler however often it renders', async () => {
-    const { checkEmails, renderItem } = createHarness();
+    const { mockedCheckEmails, renderItem } = createHarness();
     const el = createDiv();
     renderItem(el);
     renderItem(el);
@@ -186,7 +186,7 @@ describe('EmailCheckStatusBarComponent', () => {
     el.click();
     await noopAsync();
 
-    expect(checkEmails).toHaveBeenCalledOnce();
+    expect(mockedCheckEmails).toHaveBeenCalledOnce();
     expect(el.hasClass('mod-clickable')).toBe(true);
   });
 
