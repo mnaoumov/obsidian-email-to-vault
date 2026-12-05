@@ -44,6 +44,13 @@
       "check": "node -e \"const fs=require('node:fs');process.stdout.write(JSON.parse(fs.readFileSync('node_modules/eslint-plugin-obsidianmd/node_modules/obsidian/package.json','utf8')).dependencies.moment)\"",
       "expect": "2.29.4",
       "manualCheck": "The check reads the exact moment pin of the obsidian copy eslint-plugin-obsidianmd brings (it declares obsidian 1.12.3 exactly). When eslint-plugin-obsidianmd moves to an obsidian whose moment is 2.31.0 or later, or that nested copy disappears and the check fails to read it, re-run `npm audit` without the override and drop both if it stays clean."
+    },
+    "@microsoft/eslint-plugin-sdl": {
+      "check": "node -e \"const fs=require('node:fs');process.stdout.write(JSON.parse(fs.readFileSync('node_modules/eslint-plugin-obsidianmd/node_modules/@microsoft/eslint-plugin-sdl/package.json','utf8')).dependencies['eslint-plugin-n'])\"",
+      "expect": "17.10.3",
+      "manualCheck": "The check reads the eslint-plugin-n version @microsoft/eslint-plugin-sdl pins. When it is 17.22.0 or later the override and this entry can go.",
+      "section": "overrides",
+      "why": "Clears minimatch GHSA-c859-jr93-m5j4 (and GHSA-g3hv-75wg-m249): @microsoft/eslint-plugin-sdl 1.1.0, its newest release, exact-pins eslint-plugin-n 17.10.3, which depends on minimatch 9, and minimatch has no 9.x fix. eslint-plugin-n 17.24.0 is the same major and depends on no minimatch at all."
     }
   }
 }
