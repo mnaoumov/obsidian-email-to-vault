@@ -23,6 +23,7 @@ import { EmailProviderRateLimitError } from '../../email-provider-rate-limit-err
 import { EmailProviderServerError } from '../../email-provider-server-error.ts';
 import { ImapSignInMethod } from '../imap-sign-in-method.ts';
 import { ImapOAuthComponent } from './imap-oauth-component.ts';
+import { getOAuthProviderConfig } from './oauth-provider-config.ts';
 import {
   checkOAuthTokenRevoked,
   OAuthTokenError,
@@ -179,9 +180,23 @@ describe('ImapOAuthComponent', () => {
       expect(showNotice).toHaveBeenCalledWith('IMAP is not available on mobile devices');
     });
 
+    it('should sign in with the built-in Microsoft client when no client ID is entered', async () => {
+      settings.imapMicrosoftClientId = '';
+      const builtInClientId = getOAuthProviderConfig(ImapSignInMethod.Microsoft)?.builtInClientId;
+      expect(builtInClientId).toMatch(/^[0-9a-f-]{36}$/);
+
+      expect(component.isClientMissing()).toBe(false);
+      await expect(component.signIn()).resolves.toBe(true);
+
+      expect(mockRequestTokens.mock.calls[0]?.[1]).toMatchObject({ client_id: builtInClientId });
+    });
+
     it('should ask for the missing client', async () => {
+      const microsoftConfig = getOAuthProviderConfig(ImapSignInMethod.Microsoft);
+      const getConfigSpy = vi.spyOn(component, 'getConfig').mockReturnValue(microsoftConfig && { ...microsoftConfig, builtInClientId: '' });
       settings.imapMicrosoftClientId = '';
       await expect(component.signIn()).resolves.toBe(false);
+      getConfigSpy.mockRestore();
       expect(showNotice).toHaveBeenLastCalledWith('Enter a client ID under "Advanced" before signing in with Microsoft.');
 
       useGoogle();

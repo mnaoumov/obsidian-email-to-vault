@@ -95,7 +95,7 @@ await require('/demoSetup.ts').useMailTmProvider(app);
 Instead of a password, the plugin can use OAuth 2.0: you sign in in your own browser, and the plugin gets a token it can only use for mail. Outlook.com, Hotmail and Microsoft 365 accept nothing else over IMAP. Gmail also accepts an app password.
 
 1. Set **Sign-in method** to **Sign in with Google** or **Sign in with Microsoft**. The server host, port and TLS are filled in, unless you had entered a server of your own.
-2. Under **Advanced**, enter a **Client ID**, and for Google also its **Client secret**. The settings list the steps to get them, once per account you own.
+2. For Google, enter a **Client ID** and its **Client secret** under **Advanced**. The settings list the steps to get them, once per account you own. Microsoft needs nothing here: with **Client ID** left empty, the plugin uses its own client, and you can still enter yours.
 3. Press **Sign in**, finish in the browser, and return to Obsidian. The plugin fills in the email address and tests the connection. **Cancel sign-in** stops waiting; after 5 minutes it stops by itself.
 4. **Sign out** forgets the sign-in on this device. Google is also told to revoke it. Microsoft has no such call, so the notice says where to remove the app.
 
