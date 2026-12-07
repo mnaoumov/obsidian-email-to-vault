@@ -69,7 +69,8 @@ const GOOGLE_CONFIG: OAuthProviderConfig = {
 
 const MICROSOFT_CONFIG: OAuthProviderConfig = {
   authorizeUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-  builtInClientId: '',
+  // The plugin's public client in Microsoft Entra, for work, school and personal accounts. It has no secret.
+  builtInClientId: 'de269513-c31e-4a36-93a6-771273b72583',
   clientIdSettingName: 'imapMicrosoftClientId',
   // The client lists `http://localhost`, which matches any port but no other path, so there is no trailing slash.
   createRedirectUri: (port) => `http://localhost:${String(port)}`,
