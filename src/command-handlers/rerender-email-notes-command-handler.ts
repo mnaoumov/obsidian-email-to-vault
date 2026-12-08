@@ -1,3 +1,4 @@
+import type { AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams } from '@mnaoumov/obsidian-lib/command-handlers/abstract-file-command-handler';
 import type { TAbstractFile } from 'obsidian';
 
 import { AbstractFileCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/abstract-file-command-handler';
@@ -34,5 +35,12 @@ export class RerenderEmailNotesCommandHandler extends AbstractFileCommandHandler
   protected override async executeAbstractFiles(abstractFiles: TAbstractFile[]): Promise<void> {
     const notes = new Set(abstractFiles.flatMap((abstractFile) => this.emlRerenderer.collectNotes(abstractFile)));
     await this.emlRerenderer.rerenderNotes([...notes]);
+  }
+
+  // eslint-disable-next-line typescript-dev-toolkit/params-options-name-match -- Override must keep the base param type.
+  protected override shouldAddToAbstractFileMenu(params: AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams): boolean {
+    super.shouldAddToAbstractFileMenu(params);
+    // A note, a folder or a selection is picked in the file explorer, so its context menu is the way in; canExecuteAbstractFile picks the targets.
+    return true;
   }
 }
