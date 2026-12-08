@@ -2,67 +2,97 @@
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/mnaoumov) [![GitHub release](https://img.shields.io/github/v/release/mnaoumov/obsidian-email-to-vault)](https://github.com/mnaoumov/obsidian-email-to-vault/releases) [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%27email-to-vault%27%5D.downloads&label=Obsidian%20downloads)](https://community.obsidian.md/plugins/email-to-vault) [![Minimum Obsidian version](https://img.shields.io/github/manifest-json/minAppVersion/mnaoumov/obsidian-email-to-vault?label=Obsidian)](https://github.com/mnaoumov/obsidian-email-to-vault/blob/main/manifest.json) [![Coverage: 100%](https://img.shields.io/badge/coverage-100%25-brightgreen)](https://github.com/mnaoumov/obsidian-email-to-vault)
 
-Things worth keeping arrive by email — a receipt, a confirmation, a thread you want to think about — and getting them into [Obsidian](https://obsidian.md/) means copying, pasting and re-saving the attachments by hand. This plugin makes an email address the way into your vault: send or forward mail to it and each message becomes a note, with From, To, CC, Subject, Body and attachments preserved.
+Turns email into notes: send or forward mail to an address and each message lands in your vault, with its sender, recipients, body and attachments.
 
-Use the built-in disposable mailbox (Mail.tm) for a one-click address that needs no account, or connect your own IMAP server — Gmail, Outlook, self-hosted — and keep everything on infrastructure you already trust. No backend and no paid service either way. Inspired by [`Save emails into Evernote`](<https://help.evernote.com/hc/en-us/articles/209005347-Save-emails-into-Evernote>).
+<!-- markdownlint-disable MD033 -->
+
+<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/films/import-email.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mnaoumov/obsidian-email-to-vault/HEAD/images/films/import-email.png"><img src="images/films/import-email.gif" alt="A saved email is right-clicked in the file explorer, Import email files is chosen, and the email opens as a note with its sender, subject, body and attachment" width="600"></picture></a>
+
+<!-- markdownlint-enable MD033 -->
+
+- A free disposable mailbox in one click, with no account, or your own IMAP server: Gmail, Outlook, self-hosted.
+- Sign in with Google or Microsoft in your own browser, instead of storing a password.
+- New mail becomes a note on a timer, or within seconds on desktop IMAP, attachments included.
+- Templates decide where each note lands and what it holds.
+- Saved `.eml` files from any email client import into the same notes, and a note can be rebuilt from its original after a template change.
+
+## Quick start
+
+1. Install the plugin from [the official Community Plugins repository](https://community.obsidian.md/plugins/email-to-vault) and enable it.
+2. Open the plugin's settings and click **Register new random email address** for a disposable Mail.tm address, or switch **Email provider** to IMAP and enter your own server.
+3. Send or forward an email to that address, then run the `Email to Vault: Check emails` command. The email arrives as a note.
+
+The documentation is a demo vault. You can open it by:
+
+1. [Browsing it online](https://mnaoumov.dev/obsidian-email-to-vault/), with nothing installed.
+2. Running the `Email to Vault: Open demo vault` command, on desktop.
+3. Downloading `email-to-vault-demo-vault.zip` from the [Releases](https://github.com/mnaoumov/obsidian-email-to-vault/releases).
+
+Unlike most demo vaults, this one cannot pre-bake its feature: it fetches real mail from a live service, so its notes walk you through connecting **your own** inbox.
+
+> [!WARNING]
+>
+> In Mail.tm mode, emails are routed through the third-party service [mail.tm](https://mail.tm/) and kept there for up to 7 days. **Do not send sensitive information; use at your own risk.** See [Privacy and data handling](https://mnaoumov.dev/obsidian-email-to-vault/guides/privacy-and-data-handling/).
+
+## Feature tour
+
+### A mailbox in one click
+
+The built-in Mail.tm provider creates a disposable address from the settings, with no signup, no backend and no paid service. It works on desktop and mobile, and it is the quickest way to see the plugin work.
 
 <!-- markdownlint-disable MD033 -->
 
 <a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-desktop-1.png"><img src="images/screenshots/screenshot-desktop-1.png" alt="Mail it to your vault and it arrives as a note" width="600"></a>
 
-<details>
-<summary>More screenshots</summary>
+<!-- markdownlint-enable MD033 -->
 
-<div>
+More: [Create a mailbox](https://mnaoumov.dev/obsidian-email-to-vault/guides/create-a-mailbox/)
+
+### Your own IMAP server
+
+Connect Gmail, Outlook or a self-hosted server and keep your mail on infrastructure you already trust; nothing passes through a third party. Sign in with Google or Microsoft in your own browser instead of a password, which Microsoft no longer accepts: Microsoft works with no setup, and for Google the settings list the steps to make your own client ID. IMAP is desktop only, and can move each imported email to an archive folder on the server.
+
+More: [IMAP mode](https://mnaoumov.dev/obsidian-email-to-vault/guides/imap-mode/)
+
+### Email notes
+
+Each message becomes a note with From, To, CC, Subject and body, its attachments saved into the vault and linked. The plugin checks on a timer, and on desktop IMAP it also watches the mailbox, so new mail arrives in seconds. A status bar item says when mail was last checked and when the next check is due, and `Test connection` says in plain words whether your settings log in.
+
+<!-- markdownlint-disable MD033 -->
+
 <a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-desktop-2.png"><img src="images/screenshots/screenshot-desktop-2.png" alt="Attachments come with it, saved into the vault" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-desktop-3.png"><img src="images/screenshots/screenshot-desktop-3.png" alt="Everything you forward, filed and searchable" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-desktop-4.png"><img src="images/screenshots/screenshot-desktop-4.png" alt="Templates decide the path and the note itself" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-desktop-5.png"><img src="images/screenshots/screenshot-desktop-5.png" alt="Fetch on demand, or let it check on a timer" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-mobile-1.png"><img src="images/screenshots/screenshot-mobile-1.png" alt="Mail it to your vault and it arrives as a note" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-mobile-2.png"><img src="images/screenshots/screenshot-mobile-2.png" alt="Attachments come with it, saved into the vault" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-mobile-3.png"><img src="images/screenshots/screenshot-mobile-3.png" alt="Everything you forward, filed and searchable" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-mobile-4.png"><img src="images/screenshots/screenshot-mobile-4.png" alt="Templates decide the path and the note itself" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-mobile-5.png"><img src="images/screenshots/screenshot-mobile-5.png" alt="Fetch on demand, or let it check on a timer" width="270"></a>
-</div>
-
-</details>
 
 <!-- markdownlint-enable MD033 -->
 
-## Demo vault
+More: [Email notes and commands](https://mnaoumov.dev/obsidian-email-to-vault/guides/email-notes-and-commands/)
 
-**The documentation is a demo vault.** Every feature has a note explaining what it does and why you would want it, and walking you through it.
+### Templates and settings
 
-**[Start reading here](<./demo-vault/00 Start.md>)** — it is plain markdown, so it works on `GitHub` with nothing installed.
+Path and body templates decide where an email lands, under what name, with whatever properties you choose. Optionally keep each original as an `.eml` file linked from its note, and leave messages unread on the server for your other email clients.
 
-A copy of the vault ships with every release. You can access it via any of the following:
+<!-- markdownlint-disable MD033 -->
 
-1. Running the `Email to Vault: Open demo vault` command, on desktop. The command is not available on mobile, so use the next option there.
-2. Downloading `email-to-vault-demo-vault.zip` from the [Releases](https://github.com/mnaoumov/obsidian-email-to-vault/releases). It unzips into a single `email-to-vault-demo-vault-<version>` folder.
-3. Browsing its source in [`demo-vault/`](./demo-vault/README.md) in this repository.
+<a href="https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/images/screenshots/screenshot-desktop-4.png"><img src="images/screenshots/screenshot-desktop-4.png" alt="Templates decide the path and the note itself" width="600"></a>
 
-> [!NOTE]
->
-> Unlike most demo vaults, this one cannot pre-bake its feature: it fetches real mail from a live service over the network. The notes walk you through configuring **your own** inbox instead.
+<!-- markdownlint-enable MD033 -->
 
-## What it does
+More: [Settings](https://mnaoumov.dev/obsidian-email-to-vault/guides/settings/)
 
-- **Two email modes** — a disposable Mail.tm mailbox created in one click, or your own IMAP server. IMAP is desktop only; Mail.tm works everywhere. [01 Create a mailbox](<./demo-vault/01 Create a mailbox.md>) · [02 IMAP mode](<./demo-vault/02 IMAP mode.md>)
-- **Sign in with Google or Microsoft** — in IMAP mode, sign in to Gmail, Outlook.com or Microsoft 365 in your own browser instead of storing a password, which Microsoft no longer accepts. Microsoft works with no setup, through the plugin's own client. For Google you bring your own client ID, and the settings list the steps. [02 IMAP mode](<./demo-vault/02 IMAP mode.md>)
-- **Automatic sync** — the plugin checks for new mail periodically and saves each message as a note, with full metadata and attachments. On desktop IMAP it also watches the mailbox, so a new email arrives in seconds rather than at the next check. [03 Email notes and commands](<./demo-vault/03 Email notes and commands.md>)
-- **Test connection** — a command and a settings button log in with your settings and say in plain words whether it worked, so a wrong host, port or password is found at once. [03 Email notes and commands](<./demo-vault/03 Email notes and commands.md>)
-- **See that the sync is working** — on desktop, a status bar item says when mail was last checked, how many notes that check saved, the last error if it failed, and when the next check is due. Click it to check now. [04 Settings](<./demo-vault/04 Settings.md>)
-- **Keep the original email** — optionally save each message exactly as the server holds it, as an `.eml` file linked from its note, so nothing is lost when the note is reshaped later. [04 Settings](<./demo-vault/04 Settings.md>)
-- **Re-render a note from its original** — after a template change, rebuild a note, or a whole folder of them, from the `.eml` file it links, with no server round trip. The note keeps its path, and an attachment it already has is not saved twice. [06 Import email files](<./demo-vault/06 Import email files.md>)
-- **Notes shaped the way you want** — path and body come from templates, so an email can land anywhere under any name with whatever frontmatter you choose. [04 Settings](<./demo-vault/04 Settings.md>)
-- **Preserve read state** — optionally leave messages untouched on the server, so they stay unread in your other email clients while still being archived here. [04 Settings](<./demo-vault/04 Settings.md>)
-- **Empty the folder as you import** — in IMAP mode, optionally move each imported email to an archive folder on the server, read or unread as it was. [02 IMAP mode](<./demo-vault/02 IMAP mode.md>)
-- **Import saved email files** — turn `.eml` files from any email client into the same notes, attachments included, with no mailbox: right-click them in the vault or pick them from your device. [06 Import email files](<./demo-vault/06 Import email files.md>)
-- **Know where your mail goes.** Mail.tm routes messages through a third party; IMAP does not. The difference is spelled out rather than buried. [05 Privacy and data handling](<./demo-vault/05 Privacy and data handling.md>)
+### Saved email files
 
-> [!WARNING]
->
-> In Mail.tm mode, emails are routed through the third-party service [mail.tm](https://mail.tm/) and retained there for up to 7 days. **Do not send sensitive information — use at your own risk.** See [05 Privacy and data handling](<./demo-vault/05 Privacy and data handling.md>).
+Right-click `.eml` files in the vault, or pick them from your device, and they become the same notes, attachments included, with no mailbox. After a template change, `Re-render email notes from original email` rebuilds a note, or a whole folder of them, from the `.eml` it links, keeping the note's path.
+
+More: [Import email files](https://mnaoumov.dev/obsidian-email-to-vault/guides/import-email-files/)
+
+## Documentation
+
+- [Documentation](https://mnaoumov.dev/obsidian-email-to-vault/): the demo vault as a website, one guide per feature.
+- [Settings](https://mnaoumov.dev/obsidian-email-to-vault/guides/settings/): every option.
+- [Privacy and data handling](https://mnaoumov.dev/obsidian-email-to-vault/guides/privacy-and-data-handling/): where your mail goes in each mode, and what is stored on your device.
+- [Debugging](https://mnaoumov.dev/obsidian-lib/guides/debugging/): debug messages for this plugin (id: `email-to-vault`) are hidden by default.
+- [Changelog](https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/CHANGELOG.md)
+- [Contributing](https://github.com/mnaoumov/obsidian-email-to-vault/blob/HEAD/CONTRIBUTING.md)
+- [Beta versions](https://github.com/mnaoumov/obsidian-email-to-vault/releases): install the latest beta with [BRAT](https://community.obsidian.md/plugins/obsidian42-brat), by clicking [Install via BRAT](https://intradeus.github.io/http-protocol-redirector?r=obsidian://brat?plugin=https://github.com/mnaoumov/obsidian-email-to-vault).
 
 ## See also
 
@@ -91,32 +121,6 @@ A copy of the vault ships with every release. You can access it via any of the f
 | [`Sync Emails`](https://community.obsidian.md/plugins/taskrobin) | Hosted forwarding alias; manual sync; attachments; subscription after trial | Same forwarded-mail goal; IMAP option and scheduled imports |
 
 Last searched for similar plugins on 2026-11-27.
-
-## Installation
-
-The plugin is available in [the official Community Plugins repository](https://community.obsidian.md/plugins/email-to-vault).
-
-### Beta versions
-
-To install the latest beta release of this plugin (regardless if it is available in [the official Community Plugins repository](https://community.obsidian.md) or not), follow these steps:
-
-1. Ensure you have the [BRAT plugin](https://community.obsidian.md/plugins/obsidian42-brat) installed and enabled.
-2. Click [Install via BRAT](https://intradeus.github.io/http-protocol-redirector?r=obsidian://brat?plugin=https://github.com/mnaoumov/obsidian-email-to-vault).
-3. An Obsidian pop-up window should appear. In the window, click the `Add plugin` button once and wait a few seconds for the plugin to install.
-
-## Debugging
-
-By default, debug messages for this plugin (id: `email-to-vault`) are hidden.
-
-If you need to enable them, refer to the [documentation](https://mnaoumov.dev/obsidian-lib/guides/debugging/).
-
-## Changelog
-
-All notable changes to this project will be documented in the [CHANGELOG](./CHANGELOG.md).
-
-## Contributing
-
-Contributions are welcome — see [CONTRIBUTING](./CONTRIBUTING.md) to get set up.
 
 ## Support
 
