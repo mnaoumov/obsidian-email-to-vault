@@ -1,4 +1,8 @@
 import type {
+  AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams,
+  AbstractFileCommandHandlerShouldAddToAbstractFilesMenuParams
+} from '@mnaoumov/obsidian-lib/command-handlers/abstract-file-command-handler';
+import type {
   TAbstractFile,
   TFile
 } from 'obsidian';
@@ -33,6 +37,11 @@ class TestableHandler extends RerenderEmailNotesCommandHandler {
   public async executeForAll(abstractFiles: TAbstractFile[]): Promise<void> {
     await this.executeAbstractFiles(abstractFiles);
   }
+
+  public isOfferedInFileMenus(): boolean {
+    return this.shouldAddToAbstractFileMenu(castTo<AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams>({}))
+      && this.shouldAddToAbstractFilesMenu(castTo<AbstractFileCommandHandlerShouldAddToAbstractFilesMenuParams>({ abstractFiles: [] }));
+  }
 }
 
 const emailNote = castTo<TFile>({ path: 'Email.md' });
@@ -46,6 +55,14 @@ describe('RerenderEmailNotesCommandHandler', () => {
     expect(builtCommand.id).toBe('rerender-email-notes');
     expect(builtCommand.name).toBe('Re-render email notes from original email');
     expect(builtCommand.icon).toBe('mail-check');
+  });
+
+  it('should be offered in the file menu and the multi-file menu', () => {
+    const handler = new TestableHandler(createRerenderer());
+
+    // Right-clicking an email note is the way in, so the item must not be left out of the context menus.
+    expect(handler.isMenuCommand()).toBe(true);
+    expect(handler.isOfferedInFileMenus()).toBe(true);
   });
 
   it('should offer itself only for a target holding an email note', () => {

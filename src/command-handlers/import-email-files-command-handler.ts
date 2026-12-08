@@ -1,3 +1,4 @@
+import type { AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams } from '@mnaoumov/obsidian-lib/command-handlers/abstract-file-command-handler';
 import type { TAbstractFile } from 'obsidian';
 
 import { AbstractFileCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/abstract-file-command-handler';
@@ -35,5 +36,12 @@ export class ImportEmailFilesCommandHandler extends AbstractFileCommandHandler {
   protected override async executeAbstractFiles(abstractFiles: TAbstractFile[]): Promise<void> {
     const files = new Set(abstractFiles.flatMap((abstractFile) => collectEmlFiles(abstractFile)));
     await this.emlImporter.importVaultFiles([...files]);
+  }
+
+  // eslint-disable-next-line typescript-dev-toolkit/params-options-name-match -- Override must keep the base param type.
+  protected override shouldAddToAbstractFileMenu(params: AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams): boolean {
+    super.shouldAddToAbstractFileMenu(params);
+    // Saved email files are found in the file explorer, so its context menu is the way in; canExecuteAbstractFile picks the targets.
+    return true;
   }
 }

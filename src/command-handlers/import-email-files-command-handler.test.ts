@@ -1,4 +1,8 @@
 import type {
+  AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams,
+  AbstractFileCommandHandlerShouldAddToAbstractFilesMenuParams
+} from '@mnaoumov/obsidian-lib/command-handlers/abstract-file-command-handler';
+import type {
   TAbstractFile,
   TFile
 } from 'obsidian';
@@ -35,6 +39,11 @@ class TestableHandler extends ImportEmailFilesCommandHandler {
   public async executeForAll(abstractFiles: TAbstractFile[]): Promise<void> {
     await this.executeAbstractFiles(abstractFiles);
   }
+
+  public isOfferedInFileMenus(): boolean {
+    return this.shouldAddToAbstractFileMenu(castTo<AbstractFileCommandHandlerShouldAddToAbstractFileMenuParams>({}))
+      && this.shouldAddToAbstractFilesMenu(castTo<AbstractFileCommandHandlerShouldAddToAbstractFilesMenuParams>({ abstractFiles: [] }));
+  }
 }
 
 describe('ImportEmailFilesCommandHandler', () => {
@@ -44,6 +53,14 @@ describe('ImportEmailFilesCommandHandler', () => {
     expect(builtCommand.id).toBe('import-email-files');
     expect(builtCommand.name).toBe('Import email files');
     expect(builtCommand.icon).toBe('mail-plus');
+  });
+
+  it('should be offered in the file menu and the multi-file menu', () => {
+    const handler = new TestableHandler(createImporter());
+
+    // Right-clicking a saved email file is the way in, so the item must not be left out of the context menus.
+    expect(handler.isMenuCommand()).toBe(true);
+    expect(handler.isOfferedInFileMenus()).toBe(true);
   });
 
   it('should offer itself for an .eml file or a folder holding one, and nothing else', async () => {
