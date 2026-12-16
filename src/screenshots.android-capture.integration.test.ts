@@ -40,7 +40,6 @@ import {
   captureObsidianScreenshot,
   ContextId,
   evalInObsidian,
-  hideCaret,
   labelScreenshot,
   paintOutStatusBar,
   pollInObsidian,
@@ -179,7 +178,7 @@ beforeAll(async () => {
   await vault.syncToDevice();
 
   await evalInObsidian({
-    async callback({ app, fontSizeInPixels, lib: { waitUntil }, readingListPath }) {
+    async callback({ app, fontSizeInPixels, lib: { useVaultConfig, waitUntil }, readingListPath }) {
       const SETTLE_TIMEOUT_IN_MILLISECONDS = 20_000;
       const SETTLE_DELAY_IN_MILLISECONDS = 1000;
 
@@ -199,11 +198,10 @@ beforeAll(async () => {
       document.head.append(style);
 
       // Small enough that an email subject and a `2026-08` folder both fit a
-      // 450dp screen without wrapping.
-      app.vault.setConfig('baseFontSize', fontSizeInPixels);
+      // 450dp screen without wrapping. The capture vault is thrown away after the run, so the override is
+      // never restored.
+      await useVaultConfig({ values: { baseFontSize: fontSizeInPixels, showInlineTitle: false } });
       app.updateFontSize();
-
-      app.vault.setConfig('showInlineTitle', false);
       app.updateInlineTitleDisplay();
 
       await sleep(SETTLE_DELAY_IN_MILLISECONDS);
@@ -1064,17 +1062,11 @@ async function shootWithSoftKeyboard(index: number, caption: string): Promise<vo
       });
 
       /*
-       * The field keeps focus, and its caret blinks, so which phase the shutter caught decided the pixels
-       * next to the typed text. A device capture reads the framebuffer over adb, so it hides no caret by
-       * itself. Not a blur: the focused field with the keyboard up is this frame's subject, and a
-       * transparent caret leaves the focus, and the keyboard, where they are.
+       * The field keeps focus, and its caret blinks, so which phase the shutter caught would decide the
+       * pixels next to the typed text. `captureDeviceScreenshot` makes the caret transparent for the
+       * capture rather than blurring, so the focus and the keyboard stay where they are.
        */
-      const caret = await hideCaret({ vaultPath: vaultPath() });
-      try {
-        return await captureDeviceScreenshot({ deviceId });
-      } finally {
-        await caret.restore();
-      }
+      return await captureDeviceScreenshot({ deviceId });
     },
     deviceId
   });
