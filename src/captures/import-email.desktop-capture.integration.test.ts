@@ -112,10 +112,10 @@ beforeAll(async () => {
   await applyObsidianTheme({ theme: 'dark', vaultPath: vaultPath() });
 
   await evalInObsidian({
-    async callback({ app, emlPath, lib: { waitUntil } }): Promise<void> {
-      // A saved email is listed in the file explorer only when Obsidian shows files it cannot open.
-      app.vault.setConfig('showUnsupportedFiles', true);
-      app.vault.setConfig('showInlineTitle', false);
+    async callback({ app, emlPath, lib: { useVaultConfig, waitUntil } }): Promise<void> {
+      // A saved email is listed in the file explorer only when Obsidian shows files it cannot open. The capture
+      // vault is thrown away after the run, so the override is never restored.
+      await useVaultConfig({ values: { showInlineTitle: false, showUnsupportedFiles: true } });
       app.updateInlineTitleDisplay();
 
       await waitUntil({

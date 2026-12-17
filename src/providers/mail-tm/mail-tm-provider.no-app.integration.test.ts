@@ -18,6 +18,11 @@ import {
 } from '../../string-generators.ts';
 import { MAIL_TM_API_BASE_URL } from './mail-tm-constants.ts';
 
+/**
+ * The narrow no-break space Gmail puts between the time and AM/PM in a forwarded message header.
+ */
+const NARROW_NO_BREAK_SPACE = '\u{202F}';
+
 const mailTmAddressSchema = z.object({
   address: z.string(),
   name: z.string()
@@ -292,7 +297,7 @@ async function sendGmailForwardedEmail(baseAddress: string): Promise<void> {
       </div>
     `,
     subject: 'Fwd: Test Forward Subject',
-    text: 'Regards,\nTest User\n\n\n---------- Forwarded message ---------\nFrom: Original Sender <orig@test.com>\nDate: Tue, Apr 14, 2026 at 5:16\u{202F}AM\nSubject: Test Forward Subject\nTo: dest@test.com\n\nForwarded body content',
+    text: `Regards,\nTest User\n\n\n---------- Forwarded message ---------\nFrom: Original Sender <orig@test.com>\nDate: Tue, Apr 14, 2026 at 5:16${NARROW_NO_BREAK_SPACE}AM\nSubject: Test Forward Subject\nTo: dest@test.com\n\nForwarded body content`,
     to: baseAddress
   });
 }
