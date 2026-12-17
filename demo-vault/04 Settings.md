@@ -51,7 +51,7 @@ Open **Settings -> Community plugins -> `Email to Vault`** to configure the plug
 - `emailNotePathTemplate`
   - path/name template for saved notes. Default: `Emails/{{date:YYYY-MM-DD}} {{subject}}`.
 - `emailNoteTemplate`
-  - the content template for each note (frontmatter plus body and attachments).
+  - the content template for each note (properties, the YAML frontmatter at the top of the note, plus body and attachments).
 - `shouldExtractForwardedEmail`
   - treat forwarded emails as direct messages by extracting the original sender, recipients, CC, and subject. It reads Gmail's forward header, and Outlook's in English, Italian, French, German, Spanish, Portuguese, Dutch, Polish and Russian.
 - `shouldSaveOriginalEmail`
