@@ -128,7 +128,7 @@ beforeAll(async () => {
   await applyObsidianTheme({ theme: 'dark', vaultPath: vaultPath() });
 
   await evalInObsidian({
-    async callback({ app, lib: { waitUntil }, readingListPath }) {
+    async callback({ app, lib: { useVaultConfig, waitUntil }, readingListPath }) {
       const SETTLE_TIMEOUT_IN_MILLISECONDS = 20_000;
       const SETTLE_DELAY_IN_MILLISECONDS = 1000;
 
@@ -145,7 +145,8 @@ beforeAll(async () => {
         await app.workspace.revealLeaf(fileExplorerLeaf);
       }
 
-      app.vault.setConfig('showInlineTitle', false);
+      // The capture vault is thrown away after the run, so the override is never restored.
+      await useVaultConfig({ values: { showInlineTitle: false } });
       app.updateInlineTitleDisplay();
 
       await sleep(SETTLE_DELAY_IN_MILLISECONDS);

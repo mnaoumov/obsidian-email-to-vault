@@ -33,6 +33,11 @@ import type {
 import { EmailNoteCreator } from './email-note-creator.ts';
 import { PluginSettings } from './plugin-settings.ts';
 
+/**
+ * The narrow no-break space Gmail puts between the time and AM/PM in a forwarded message header.
+ */
+const NARROW_NO_BREAK_SPACE = '\u{202F}';
+
 const MOCK_UTC_OFFSET_MINUTES = 300;
 
 const htmlToMarkdownMock = vi.hoisted(() =>
@@ -1590,7 +1595,7 @@ describe('EmailNoteCreator', () => {
             seen: false,
 
             subject: 'Fwd: Original Subject',
-            text: '---------- Forwarded message ---------\nFrom: Original <orig@test.com>\nDate: Tue, Apr 14, 2026 at 5:16\u{202F}AM\nSubject: Original Subject\nTo: dest@test.com\n\nBody content',
+            text: `---------- Forwarded message ---------\nFrom: Original <orig@test.com>\nDate: Tue, Apr 14, 2026 at 5:16${NARROW_NO_BREAK_SPACE}AM\nSubject: Original Subject\nTo: dest@test.com\n\nBody content`,
             to: [{ address: 'me@mail.tm', name: '' }]
           };
         })
