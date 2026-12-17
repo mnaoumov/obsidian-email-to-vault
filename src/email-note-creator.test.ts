@@ -40,6 +40,18 @@ const NARROW_NO_BREAK_SPACE = '\u{202F}';
 
 const MOCK_UTC_OFFSET_MINUTES = 300;
 
+const { moment: actualMoment } = await vi.importActual<typeof import('obsidian')>('obsidian');
+
+/**
+ * A forwarded header's `Date:` carries no time zone, so the plugin reads it as the machine's local
+ * time. This builds the value expected for such a date the way the mocked `moment` below renders it,
+ * so the expectation holds in every time zone (the CI runner is UTC) rather than only in the one the
+ * test was written in.
+ */
+function formatLocalTime(localDateTime: string, format?: string): string {
+  return extractDefaultExportInterop(actualMoment)(localDateTime).utcOffset(MOCK_UTC_OFFSET_MINUTES).format(format);
+}
+
 const htmlToMarkdownMock = vi.hoisted(() =>
   vi.fn((html: string) => {
     let result = html;
@@ -1007,7 +1019,7 @@ describe('EmailNoteCreator', () => {
 
       expect(app.vault.create).toHaveBeenCalledWith(
         expect.any(String),
-        'Original <orig@test.com> | Original Subject | 2024-01-01T11:00:00+05:00 | Actual body'
+        `Original <orig@test.com> | Original Subject | ${formatLocalTime('2024-01-01T00:00:00')} | Actual body`
       );
     });
 
@@ -1620,12 +1632,12 @@ describe('EmailNoteCreator', () => {
       consoleWarnSpy.mockRestore();
 
       expect(app.vault.create).toHaveBeenCalledWith(
-        'Emails/2026-04-14 16-16 Original Subject.md',
+        `Emails/${formatLocalTime('2026-04-14T05:16:00', 'YYYY-MM-DD HH-mm')} Original Subject.md`,
         expect.stringContaining('Original <orig@test.com>')
       );
       expect(app.vault.create).toHaveBeenCalledWith(
         expect.any(String),
-        expect.stringContaining('| 2026-04-14T16:16:00+05:00 |')
+        expect.stringContaining(`| ${formatLocalTime('2026-04-14T05:16:00')} |`)
       );
     });
 
@@ -1670,7 +1682,7 @@ describe('EmailNoteCreator', () => {
       consoleWarnSpy.mockRestore();
 
       expect(app.vault.create).toHaveBeenCalledWith(
-        'Emails/2026-04-14 23-55 Untitled.md',
+        `Emails/${formatLocalTime('2026-04-14T12:55:00', 'YYYY-MM-DD HH-mm')} Untitled.md`,
         expect.stringContaining('Leonid Naumov <leonid.naumov@colegiofinlandes.edu.mx>')
       );
     });
