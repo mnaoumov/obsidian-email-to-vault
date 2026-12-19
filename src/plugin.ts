@@ -108,6 +108,7 @@ export class Plugin extends PluginBase {
     });
     this.addChild(
       new PluginSettingsTabComponent({
+        gitHubRepo: 'mnaoumov/obsidian-email-to-vault',
         plugin: this,
         pluginSettingsTab
       })
