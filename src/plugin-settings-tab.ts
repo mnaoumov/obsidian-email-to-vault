@@ -25,6 +25,9 @@ import {
 } from './providers/imap/oauth/oauth-provider-config.ts';
 import { TOKENIZED_STRING_LANGUAGE } from './tokenized-string-language.ts';
 
+// How much of a client ID the folded client row shows: enough to tell two clients apart.
+const CLIENT_ID_PREFIX_LENGTH = 12;
+
 interface MailTmCredentialLock {
   readonly isEmailLocked: boolean;
   readonly isPasswordLocked: boolean;
@@ -47,7 +50,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
   private readonly emailChecker: EmailCheckerComponent;
   private readonly emailProviderManager: EmailProviderManagerComponent;
   private readonly imapOAuthComponent: ImapOAuthComponent;
-  private isAdvancedShown: boolean | null = null;
+  private isClientShown: boolean | null = null;
   private mailTmCredentialLock: MailTmCredentialLock | null = null;
   private readonly pluginId: string;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
@@ -63,7 +66,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
 
   public override hide(): void {
     super.hide();
-    this.isAdvancedShown = null;
+    this.isClientShown = null;
     this.mailTmCredentialLock = null;
   }
 
@@ -99,7 +102,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     const config = this.imapOAuthComponent.getConfig();
     const signedInEmail = this.imapOAuthComponent.getSignedInEmail();
     this.imapOAuthComponent.cancelSignIn();
-    this.isAdvancedShown = null;
+    this.isClientShown = null;
     await this.pluginSettingsComponent.editAndSave((settings) => {
       if (config && isReplaceableImapHost(settings.imapHost)) {
         settings.imapHost = config.imapHost;
@@ -227,23 +230,25 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     });
   }
 
-  private buildImapOAuthAdvancedSettings(config: OAuthProviderConfig): SettingGroupItem[] {
-    const isVisible = (): boolean => this.isAdvancedVisible();
+  private buildImapOAuthClientSettings(config: OAuthProviderConfig): SettingGroupItem[] {
+    const isExpanded = (): boolean => this.isClientExpanded();
     const items = [
       this.settingEx({
         desc: 'The OAuth client the sign-in uses.',
-        name: 'Advanced',
+        name: 'OAuth client',
         render: (setting) => {
+          // Read here, because Obsidian keeps the definitions built earlier.
+          setting.setDesc(this.describeClient(config));
           setting.addButton((button) => {
             button
-              .setButtonText(this.isAdvancedVisible() ? 'Hide' : 'Show')
+              .setButtonText('Change')
               .onClick(() => {
-                this.isAdvancedShown = !this.isAdvancedVisible();
-                button.setButtonText(this.isAdvancedShown ? 'Hide' : 'Show');
+                this.isClientShown = true;
                 this.refreshDomState();
               });
           });
-        }
+        },
+        visible: () => !isExpanded()
       }),
       this.settingEx({
         desc: createFragment((f) => {
@@ -261,7 +266,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             });
           });
         },
-        visible: isVisible
+        visible: isExpanded
       })
     ];
 
@@ -278,7 +283,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             });
           });
         },
-        visible: isVisible
+        visible: isExpanded
       }));
     }
     return items;
@@ -286,10 +291,13 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
 
   private buildImapOAuthSettings(config: OAuthProviderConfig): SettingGroupItem[] {
     const isSignedIn = (): boolean => this.imapOAuthComponent.getSignedInEmail() !== null;
+    const isClientMissing = (): boolean => this.imapOAuthComponent.isClientMissing();
+    const signInName = `Sign in with ${config.name}`;
     return [
+      ...this.buildImapOAuthClientSettings(config),
       this.settingEx({
         desc: 'Opens your browser. The plugin never sees your password, and you can take its access back at any time.',
-        name: `Sign in with ${config.name}`,
+        name: signInName,
         render: (setting) => {
           setting.addButton((button) => {
             if (this.imapOAuthComponent.isSigningIn) {
@@ -308,7 +316,21 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
               }));
           });
         },
-        visible: () => !isSignedIn()
+        visible: () => !isSignedIn() && !isClientMissing()
+      }),
+      // A twin of the row above rather than a disabled state of it, so its description can say what is missing.
+      this.settingEx({
+        desc: `Enter ${config.isClientSecretRequired ? 'the client ID and the client secret' : 'the client ID'} above first.`,
+        name: signInName,
+        render: (setting) => {
+          setting.addButton((button) => {
+            button
+              .setButtonText('Sign in')
+              .setDisabled(true);
+          });
+        },
+        searchable: false,
+        visible: () => !isSignedIn() && isClientMissing()
       }),
       this.settingEx({
         desc: 'The sign-in is kept on this device only. Each device signs in separately.',
@@ -329,8 +351,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
         },
         searchable: false,
         visible: isSignedIn
-      }),
-      ...this.buildImapOAuthAdvancedSettings(config)
+      })
     ];
   }
 
@@ -705,6 +726,15 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     });
   }
 
+  private describeClient(config: OAuthProviderConfig): string {
+    const clientId = this.pluginSettingsComponent.settings[config.clientIdSettingName].trim();
+    if (!clientId) {
+      return 'The plugin\'s own client.';
+    }
+    const shownClientId = clientId.length > CLIENT_ID_PREFIX_LENGTH ? `${clientId.slice(0, CLIENT_ID_PREFIX_LENGTH)}…` : clientId;
+    return `Client ID ${shownClientId}${config.isClientSecretRequired ? ', client secret set' : ''}.`;
+  }
+
   // Returns the key rather than leaving the caller to read it back from the settings: the save awaits, and a settings
   // reload or re-validation landing in that window can leave the key unset, which `setSecret` rejects (#10).
   private async ensurePasswordSecretKey(): Promise<string> {
@@ -721,11 +751,13 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     return secretKey;
   }
 
-  // Collapsed, unless a field in it has to be filled in before the user can sign in. Decided once per opening of the
-  // tab, so that typing the last missing character does not fold the field away.
-  private isAdvancedVisible(): boolean {
-    this.isAdvancedShown ??= this.imapOAuthComponent.isClientMissing();
-    return this.isAdvancedShown;
+  // The client fields are the first step while the sign-in needs them, so they stay open until a field is filled in AND,
+  // for a service with no client of the plugin's own, the sign-in worked. Then they fold behind a summary. Decided once
+  // per opening of the tab, so that typing the last missing character does not fold the field away.
+  private isClientExpanded(): boolean {
+    this.isClientShown ??= this.imapOAuthComponent.isClientMissing()
+      || (!this.imapOAuthComponent.getConfig()?.builtInClientId && this.imapOAuthComponent.getSignedInEmail() === null);
+    return this.isClientShown;
   }
 
   private async signIn(): Promise<void> {
