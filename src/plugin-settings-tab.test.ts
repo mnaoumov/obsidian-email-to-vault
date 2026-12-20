@@ -775,6 +775,8 @@ describe('PluginSettingsTab', () => {
     interface OAuthTab {
       readonly emailChecker: EmailCheckerComponent;
       readonly imapOAuthComponent: ImapOAuthComponent;
+      // The settings the tab reads, as opposed to `settings`, which `editAndSave` writes.
+      readonly readSettings: PluginSettings;
       readonly settings: PluginSettings;
       readonly tab: PluginSettingsTab;
     }
@@ -800,7 +802,7 @@ describe('PluginSettingsTab', () => {
       });
       tab.refresh = vi.fn();
       tab.refreshDomState = vi.fn();
-      return { emailChecker, imapOAuthComponent, settings, tab };
+      return { emailChecker, imapOAuthComponent, readSettings: castTo<PluginSettings>(pluginSettingsComponent.settings), settings, tab };
     }
 
     async function triggerChanged(propertyName: keyof PluginSettings): Promise<void> {
@@ -808,10 +810,14 @@ describe('PluginSettingsTab', () => {
       await ensureNonNullable(bindCall[0].onChanged)('', '');
     }
 
-    function getVisibleRowNames(tab: PluginSettingsTab): string[] {
+    function getVisibleRows(tab: PluginSettingsTab): SettingDefinition[] {
       const group = ensureNonNullable(tab.getSettingDefinitions().find((item) => 'heading' in item && item.heading === 'IMAP'));
       const rows = castTo<SettingDefinition[]>('items' in group ? group.items : []);
-      return rows.filter((row) => typeof row.visible === 'function' ? row.visible() : row.visible !== false).map((row) => row.name);
+      return rows.filter((row) => typeof row.visible === 'function' ? row.visible() : row.visible !== false);
+    }
+
+    function getVisibleRowNames(tab: PluginSettingsTab): string[] {
+      return getVisibleRows(tab).map((row) => row.name);
     }
 
     async function clickButton(text: string): Promise<void> {
@@ -834,47 +840,82 @@ describe('PluginSettingsTab', () => {
       expect(names).not.toContain('Advanced');
     });
 
-    it('should show the sign-in row, with the advanced fields collapsed, when signed out', () => {
-      const { tab } = createOAuthTab(ImapSignInMethod.Google);
+    it('should ask for the client fields before the disabled Sign in button while one is missing', () => {
+      const setDisabledSpy = vi.spyOn(ButtonComponent.prototype, 'setDisabled');
+      const { tab } = createOAuthTab(ImapSignInMethod.Google, { isClientMissing: vi.fn(() => true) });
+      renderRows(tab);
 
-      const names = getVisibleRowNames(tab);
+      const rows = getVisibleRows(tab);
+      const names = rows.map((row) => row.name);
 
-      expect(names).toContain('Sign in with Google');
-      expect(names).toContain('Advanced');
-      expect(names).not.toContain('Client ID');
+      expect(names).not.toContain('Advanced');
+      expect(names).not.toContain('OAuth client');
+      expect(names.indexOf('Client ID')).toBeLessThan(names.indexOf('Client secret'));
+      expect(names.indexOf('Client secret')).toBeLessThan(names.indexOf('Sign in with Google'));
+      expect(rows.filter((row) => row.name === 'Sign in with Google').map((row) => row.desc)).toEqual(['Enter the client ID and the client secret above first.']);
+      expect(setDisabledSpy).toHaveBeenCalledWith(true);
       expect(names).not.toContain('Email address');
       expect(names).not.toContain('Email password');
     });
 
-    it('should open the advanced fields when a client has to be entered, with a secret for Google only', () => {
-      const isClientMissing = vi.fn(() => true);
-      const google = createOAuthTab(ImapSignInMethod.Google, { isClientMissing });
-      const microsoft = createOAuthTab(ImapSignInMethod.Microsoft, { isClientMissing });
+    it('should name only the client ID as missing for a service with no client secret', () => {
+      const config = ensureNonNullable(getOAuthProviderConfig(ImapSignInMethod.Microsoft));
+      const { tab } = createOAuthTab(ImapSignInMethod.Microsoft, {
+        getConfig: vi.fn(() => ({ ...config, builtInClientId: '' })),
+        isClientMissing: vi.fn(() => true)
+      });
 
-      expect(getVisibleRowNames(google.tab)).toEqual(expect.arrayContaining(['Client ID', 'Client secret']));
-      expect(getVisibleRowNames(microsoft.tab)).toContain('Client ID');
-      expect(getVisibleRowNames(microsoft.tab)).not.toContain('Client secret');
+      const rows = getVisibleRows(tab);
+
+      expect(rows.map((row) => row.name)).not.toContain('Client secret');
+      expect(rows.find((row) => row.name === 'Sign in with Microsoft')?.desc).toBe('Enter the client ID above first.');
     });
 
-    it('should show and hide the advanced fields', async () => {
+    it('should keep the Google client fields open, above an enabled Sign in button, until the sign-in works', () => {
       const { tab } = createOAuthTab(ImapSignInMethod.Google);
-      renderRows(tab);
 
-      await clickButton('Show');
-      expect(getVisibleRowNames(tab)).toContain('Client ID');
-      expect(ButtonComponent.prototype.setButtonText).toHaveBeenLastCalledWith('Hide');
+      const rows = getVisibleRows(tab);
+      const names = rows.map((row) => row.name);
 
-      await clickButton('Show');
-      expect(getVisibleRowNames(tab)).not.toContain('Client ID');
-      expect(tab.refreshDomState).toHaveBeenCalledTimes(2);
+      expect(names).toEqual(expect.arrayContaining(['Client ID', 'Client secret']));
+      expect(names).not.toContain('OAuth client');
+      expect(names.indexOf('Client secret')).toBeLessThan(names.indexOf('Sign in with Google'));
+      expect(rows.find((row) => row.name === 'Sign in with Google')?.desc).toContain('Opens your browser');
     });
 
-    it('should label the advanced button as open when the fields are open', () => {
-      const { tab } = createOAuthTab(ImapSignInMethod.Microsoft, { isClientMissing: vi.fn(() => true) });
-
+    it('should fold a working Google client behind a summary, and open it again on Change', async () => {
+      const { readSettings, tab } = createOAuthTab(ImapSignInMethod.Google, { getSignedInEmail: vi.fn(() => 'user@gmail.com') });
+      readSettings.imapGoogleClientId = '1234567890123-abc.example.com';
       renderRows(tab);
 
-      expect(ButtonComponent.prototype.setButtonText).toHaveBeenCalledWith('Hide');
+      expect(getVisibleRowNames(tab)).toContain('OAuth client');
+      expect(getVisibleRowNames(tab)).not.toContain('Client ID');
+      expect(tab.containerEl.textContent).toContain('Client ID 123456789012…, client secret set.');
+
+      await clickButton('Change');
+
+      expect(getVisibleRowNames(tab)).toEqual(expect.arrayContaining(['Client ID', 'Client secret']));
+      expect(getVisibleRowNames(tab)).not.toContain('OAuth client');
+      expect(tab.refreshDomState).toHaveBeenCalledOnce();
+    });
+
+    it('should fold the Microsoft client behind a summary of the plugin\'s own client', () => {
+      const { tab } = createOAuthTab(ImapSignInMethod.Microsoft);
+      renderRows(tab);
+
+      const names = getVisibleRowNames(tab);
+
+      expect(names.indexOf('OAuth client')).toBeLessThan(names.indexOf('Sign in with Microsoft'));
+      expect(names).not.toContain('Client ID');
+      expect(tab.containerEl.textContent).toContain('The plugin\'s own client.');
+    });
+
+    it('should show a short client ID whole in the summary', () => {
+      const { readSettings, tab } = createOAuthTab(ImapSignInMethod.Microsoft);
+      readSettings.imapMicrosoftClientId = 'my-client';
+      renderRows(tab);
+
+      expect(tab.containerEl.textContent).toContain('Client ID my-client.');
     });
 
     it('should say the client ID may stay empty when the plugin ships one', () => {

@@ -233,7 +233,7 @@ export class ImapOAuthComponent extends ComponentEx {
     }
     if (this.isClientMissing()) {
       this.pluginNoticeComponent.showNotice(
-        `Enter ${config.isClientSecretRequired ? 'a client ID and a client secret' : 'a client ID'} under "Advanced" before signing in with ${config.name}.`
+        `Enter ${config.isClientSecretRequired ? 'a client ID and a client secret' : 'a client ID'} in the plugin settings before signing in with ${config.name}.`
       );
       return false;
     }

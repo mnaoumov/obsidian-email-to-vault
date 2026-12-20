@@ -29,11 +29,15 @@ interface SignInResult {
   readonly answerStatus: number;
   readonly answerText: string;
   readonly buttonAfter: boolean;
-  readonly clientIdVisibleAfterHide: boolean;
   readonly clientIdVisibleAtFirst: boolean;
+  readonly isAdvancedRowShown: boolean;
   readonly notice: string;
   readonly redirectUri: string;
+  readonly rowNamesAtFirst: readonly string[];
 }
+
+// A settings rebuild is near instant, and the closure's waits together must stay under the transport's 30 s cap.
+const SETTINGS_RENDER_TIMEOUT_IN_MILLISECONDS = 2000;
 
 const PLUGIN_ID = 'email-to-vault';
 
@@ -42,7 +46,7 @@ describe('IMAP sign-in with Google', () => {
   // a request that brings back a refusal, as it does when the user presses Cancel.
   it('should open the browser, take the answer on the loopback listener and show the refusal', async () => {
     const result = await evalInObsidian({
-      async callback({ app, lib: { waitUntil }, obsidianModule: { requestUrl }, pluginId }): Promise<SignInResult> {
+      async callback({ app, lib: { waitUntil }, obsidianModule: { requestUrl }, pluginId, settingsRenderTimeoutInMilliseconds }): Promise<SignInResult> {
         const plugin = app.plugins.getPlugin(pluginId) as PluginWithSettingsComponent;
         const originalOpen = window.open.bind(window);
         let openedUrl = '';
@@ -62,16 +66,17 @@ describe('IMAP sign-in with Google', () => {
             settings.imapGoogleClientId = '';
             settings.imapSignInMethod = 'google';
           });
-          await waitUntil({ message: 'The sign-in button never showed', predicate: () => !!findButton('Sign in') });
+          await waitUntil({ message: 'The disabled sign-in button never showed', predicate: () => !!findButton('Sign in', true), timeoutInMilliseconds: settingsRenderTimeoutInMilliseconds });
 
           const isClientIdVisibleAtFirst = isClientIdRowVisible();
-          findButton('Hide')?.click();
-          const isClientIdVisibleAfterHide = isClientIdRowVisible();
+          const rowNamesAtFirst = getVisibleRowNames();
+          const isAdvancedRowShown = rowNamesAtFirst.includes('Advanced');
 
           app.secretStorage.setSecret(secretKey, 'test-secret');
           await plugin.pluginSettingsComponent.editAndSave((settings) => {
             settings.imapGoogleClientId = 'test-client';
           });
+          await waitUntil({ message: 'The sign-in button was never enabled', predicate: () => !!findButton('Sign in'), timeoutInMilliseconds: settingsRenderTimeoutInMilliseconds });
           findButton('Sign in')?.click();
           await waitUntil({ message: 'The browser was never opened', predicate: () => openedUrl !== '' });
           await waitUntil({ message: 'The cancel button never showed', predicate: () => !!findButton('Cancel sign-in') });
@@ -89,10 +94,11 @@ describe('IMAP sign-in with Google', () => {
             answerStatus: answer.status,
             answerText: answer.text,
             buttonAfter: !findButton('Cancel sign-in'),
-            clientIdVisibleAfterHide: isClientIdVisibleAfterHide,
             clientIdVisibleAtFirst: isClientIdVisibleAtFirst,
+            isAdvancedRowShown,
             notice: findNotice(),
-            redirectUri
+            redirectUri,
+            rowNamesAtFirst
           };
         } finally {
           window.open = originalOpen;
@@ -106,9 +112,14 @@ describe('IMAP sign-in with Google', () => {
           app.setting.close();
         }
 
-        function findButton(text: string): HTMLButtonElement | null {
+        function findButton(text: string, isDisabled = false): HTMLButtonElement | null {
           const buttons = app.setting.activeTab?.containerEl.querySelectorAll('button') ?? [];
-          return [...buttons].find((button) => button.textContent === text && button.isShown()) ?? null;
+          return [...buttons].find((button) => button.textContent === text && button.isShown() && button.disabled === isDisabled) ?? null;
+        }
+
+        function getVisibleRowNames(): string[] {
+          const names = app.setting.activeTab?.containerEl.querySelectorAll<HTMLElement>('.setting-item-name') ?? [];
+          return [...names].filter((el) => el.isShown()).map((el) => el.textContent);
         }
 
         function findNotice(): string {
@@ -121,12 +132,15 @@ describe('IMAP sign-in with Google', () => {
           return [...names].some((el) => el.textContent === 'Client ID' && el.isShown());
         }
       },
-      input: { pluginId: PLUGIN_ID },
+      input: { pluginId: PLUGIN_ID, settingsRenderTimeoutInMilliseconds: SETTINGS_RENDER_TIMEOUT_IN_MILLISECONDS },
       vaultPath: getTemporaryVault().path
     });
 
     expect(result.clientIdVisibleAtFirst).toBe(true);
-    expect(result.clientIdVisibleAfterHide).toBe(false);
+    expect(result.isAdvancedRowShown).toBe(false);
+    // The fields the sign-in needs come before its button, in the order the user fills them in.
+    expect(result.rowNamesAtFirst.indexOf('Client ID')).toBeLessThan(result.rowNamesAtFirst.indexOf('Client secret'));
+    expect(result.rowNamesAtFirst.indexOf('Client secret')).toBeLessThan(result.rowNamesAtFirst.indexOf('Sign in with Google'));
     expect(result.redirectUri).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/u);
     expect(result.answerStatus).toBe(200);
     expect(result.answerText).toContain('Denied by the test');

@@ -197,12 +197,12 @@ describe('ImapOAuthComponent', () => {
       settings.imapMicrosoftClientId = '';
       await expect(component.signIn()).resolves.toBe(false);
       getConfigSpy.mockRestore();
-      expect(showNotice).toHaveBeenLastCalledWith('Enter a client ID under "Advanced" before signing in with Microsoft.');
+      expect(showNotice).toHaveBeenLastCalledWith('Enter a client ID in the plugin settings before signing in with Microsoft.');
 
       useGoogle();
       secrets.delete(SECRET_KEY);
       await expect(component.signIn()).resolves.toBe(false);
-      expect(showNotice).toHaveBeenLastCalledWith('Enter a client ID and a client secret under "Advanced" before signing in with Google.');
+      expect(showNotice).toHaveBeenLastCalledWith('Enter a client ID and a client secret in the plugin settings before signing in with Google.');
     });
 
     it.each([
