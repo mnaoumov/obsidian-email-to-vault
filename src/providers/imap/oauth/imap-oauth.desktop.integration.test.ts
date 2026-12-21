@@ -9,6 +9,8 @@ import {
 } from 'vitest';
 
 interface OAuthSettings {
+  // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The integration test changes the address through the settings component.
+  emailAddress: string;
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The integration test changes the provider through the settings component.
   emailProviderType: string;
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The integration test changes the client through the settings component.
@@ -19,6 +21,7 @@ interface OAuthSettings {
 
 interface OAuthSettingsComponent {
   readonly editAndSave: (callback: (settings: OAuthSettings) => void) => Promise<void>;
+  readonly settings: Readonly<OAuthSettings>;
 }
 
 interface PluginWithSettingsComponent extends Plugin {
@@ -34,6 +37,7 @@ interface SignInResult {
   readonly notice: string;
   readonly redirectUri: string;
   readonly rowNamesAtFirst: readonly string[];
+  readonly scope: string;
 }
 
 // A settings rebuild is near instant, and the closure's waits together must stay under the transport's 30 s cap.
@@ -55,6 +59,7 @@ describe('IMAP sign-in with Google', () => {
           return null;
         };
         const secretKey = `${pluginId}-google-client-secret`;
+        const originalEmailAddress = plugin.pluginSettingsComponent.settings.emailAddress;
 
         try {
           // Opened first: Obsidian builds the rows ahead, and a change while the tab is closed does not rebuild them.
@@ -62,6 +67,7 @@ describe('IMAP sign-in with Google', () => {
           app.setting.openTabById(pluginId);
           app.secretStorage.setSecret(secretKey, '');
           await plugin.pluginSettingsComponent.editAndSave((settings) => {
+            settings.emailAddress = '';
             settings.emailProviderType = 'imap';
             settings.imapGoogleClientId = '';
             settings.imapSignInMethod = 'google';
@@ -74,6 +80,7 @@ describe('IMAP sign-in with Google', () => {
 
           app.secretStorage.setSecret(secretKey, 'test-secret');
           await plugin.pluginSettingsComponent.editAndSave((settings) => {
+            settings.emailAddress = 'user@gmail.com';
             settings.imapGoogleClientId = 'test-client';
           });
           await waitUntil({ message: 'The sign-in button was never enabled', predicate: () => !!findButton('Sign in'), timeoutInMilliseconds: settingsRenderTimeoutInMilliseconds });
@@ -98,12 +105,14 @@ describe('IMAP sign-in with Google', () => {
             isAdvancedRowShown,
             notice: findNotice(),
             redirectUri,
-            rowNamesAtFirst
+            rowNamesAtFirst,
+            scope: searchParams.get('scope') ?? ''
           };
         } finally {
           window.open = originalOpen;
           app.secretStorage.setSecret(secretKey, '');
           await plugin.pluginSettingsComponent.editAndSave((settings) => {
+            settings.emailAddress = originalEmailAddress;
             settings.emailProviderType = 'mail-tm';
             settings.imapGoogleClientId = '';
             settings.imapSignInMethod = 'password';
@@ -140,7 +149,10 @@ describe('IMAP sign-in with Google', () => {
     expect(result.isAdvancedRowShown).toBe(false);
     // The fields the sign-in needs come before its button, in the order the user fills them in.
     expect(result.rowNamesAtFirst.indexOf('Client ID')).toBeLessThan(result.rowNamesAtFirst.indexOf('Client secret'));
-    expect(result.rowNamesAtFirst.indexOf('Client secret')).toBeLessThan(result.rowNamesAtFirst.indexOf('Sign in with Google'));
+    expect(result.rowNamesAtFirst.indexOf('Client secret')).toBeLessThan(result.rowNamesAtFirst.indexOf('Email address'));
+    expect(result.rowNamesAtFirst.indexOf('Email address')).toBeLessThan(result.rowNamesAtFirst.indexOf('Sign in with Google'));
+    // The mail scope alone, with no identity scope: the address comes from the settings.
+    expect(result.scope).toBe('https://mail.google.com/');
     expect(result.redirectUri).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/u);
     expect(result.answerStatus).toBe(200);
     expect(result.answerText).toContain('Denied by the test');

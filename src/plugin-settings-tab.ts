@@ -291,12 +291,39 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
 
   private buildImapOAuthSettings(config: OAuthProviderConfig): SettingGroupItem[] {
     const isSignedIn = (): boolean => this.imapOAuthComponent.getSignedInEmail() !== null;
-    const isClientMissing = (): boolean => this.imapOAuthComponent.isClientMissing();
+    const isSignInBlocked = (): boolean => this.imapOAuthComponent.isClientMissing() || this.imapOAuthComponent.isEmailMissing();
     const signInName = `Sign in with ${config.name}`;
+    const missingFields = [
+      'the client ID',
+      ...(config.isClientSecretRequired ? ['the client secret'] : []),
+      ...(config.isEmailEntered ? ['the email address'] : [])
+    ];
+    const items = [...this.buildImapOAuthClientSettings(config)];
+    if (config.isEmailEntered) {
+      // The sign-in asks the service for no identity, so the user names the account, and signs out to change it.
+      items.push(this.settingEx({
+        desc: `The email address of the ${config.name} account you sign in with.`,
+        name: 'Email address',
+        render: (setting) => {
+          setting
+            .setClass('email-address')
+            .addEmail((emailComponent) => {
+              this.bind({
+                onChanged: () => {
+                  this.refreshDomState();
+                },
+                propertyName: 'emailAddress',
+                valueComponent: emailComponent
+              });
+            });
+        },
+        visible: () => !isSignedIn()
+      }));
+    }
     return [
-      ...this.buildImapOAuthClientSettings(config),
+      ...items,
       this.settingEx({
-        desc: 'Opens your browser. The plugin never sees your password, and you can take its access back at any time.',
+        desc: config.signInDescription,
         name: signInName,
         render: (setting) => {
           setting.addButton((button) => {
@@ -316,11 +343,11 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
               }));
           });
         },
-        visible: () => !isSignedIn() && !isClientMissing()
+        visible: () => !isSignedIn() && !isSignInBlocked()
       }),
       // A twin of the row above rather than a disabled state of it, so its description can say what is missing.
       this.settingEx({
-        desc: `Enter ${config.isClientSecretRequired ? 'the client ID and the client secret' : 'the client ID'} above first.`,
+        desc: `Enter ${new Intl.ListFormat('en').format(missingFields)} above first.`,
         name: signInName,
         render: (setting) => {
           setting.addButton((button) => {
@@ -330,7 +357,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           });
         },
         searchable: false,
-        visible: () => !isSignedIn() && isClientMissing()
+        visible: () => !isSignedIn() && isSignInBlocked()
       }),
       this.settingEx({
         desc: 'The sign-in is kept on this device only. Each device signs in separately.',

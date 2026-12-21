@@ -12,6 +12,7 @@ import {
 
 import {
   checkOAuthTokenRevoked,
+  isOAuthScopeGranted,
   requestOAuthTokens
 } from './oauth-token-client.ts';
 
@@ -34,9 +35,15 @@ describe('requestOAuthTokens', () => {
   });
 
   it('should post a form and return the tokens', async () => {
-    mockAnswer(200, JSON.stringify({ access_token: 'a', expires_in: 3600, id_token: 'i', refresh_token: 'r' }));
+    mockAnswer(200, JSON.stringify({ access_token: 'a', expires_in: 3600, id_token: 'i', refresh_token: 'r', scope: 'https://mail.google.com/  openid' }));
 
-    await expect(requestOAuthTokens(URL, { code: 'x y' })).resolves.toEqual({ accessToken: 'a', expiresInSeconds: 3600, idToken: 'i', refreshToken: 'r' });
+    await expect(requestOAuthTokens(URL, { code: 'x y' })).resolves.toEqual({
+      accessToken: 'a',
+      expiresInSeconds: 3600,
+      grantedScopes: ['https://mail.google.com/', 'openid'],
+      idToken: 'i',
+      refreshToken: 'r'
+    });
 
     expect(mockRequestUrl).toHaveBeenCalledWith({
       body: 'code=x+y',
@@ -50,7 +57,7 @@ describe('requestOAuthTokens', () => {
   it('should default the missing fields', async () => {
     mockAnswer(200, JSON.stringify({ access_token: 'a' }));
 
-    await expect(requestOAuthTokens(URL, {})).resolves.toEqual({ accessToken: 'a', expiresInSeconds: 0, idToken: null, refreshToken: null });
+    await expect(requestOAuthTokens(URL, {})).resolves.toEqual({ accessToken: 'a', expiresInSeconds: 0, grantedScopes: null, idToken: null, refreshToken: null });
   });
 
   it('should throw the error of the service', async () => {
@@ -80,5 +87,22 @@ describe('checkOAuthTokenRevoked', () => {
     await expect(checkOAuthTokenRevoked(URL, 't')).resolves.toBe(false);
     mockRequestUrl.mockRejectedValueOnce(new Error('net::ERR_INTERNET_DISCONNECTED'));
     await expect(checkOAuthTokenRevoked(URL, 't')).resolves.toBe(false);
+  });
+});
+
+describe('isOAuthScopeGranted', () => {
+  it('should count the scopes asked for when the answer named none', () => {
+    expect(isOAuthScopeGranted(null, 'https://mail.google.com/')).toBe(true);
+  });
+
+  it('should find the scope whole, in any case', () => {
+    expect(isOAuthScopeGranted(['openid', 'HTTPS://MAIL.GOOGLE.COM/'], 'https://mail.google.com/')).toBe(true);
+    expect(isOAuthScopeGranted(['openid', 'email'], 'https://mail.google.com/')).toBe(false);
+    expect(isOAuthScopeGranted([], 'https://mail.google.com/')).toBe(false);
+  });
+
+  it('should find a scope named without its resource URI', () => {
+    expect(isOAuthScopeGranted(['IMAP.AccessAsUser.All', 'openid'], 'https://outlook.office.com/IMAP.AccessAsUser.All')).toBe(true);
+    expect(isOAuthScopeGranted(['User.Read'], 'https://outlook.office.com/IMAP.AccessAsUser.All')).toBe(false);
   });
 });
