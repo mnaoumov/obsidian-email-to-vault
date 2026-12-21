@@ -65,7 +65,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@mnaoumov/obsidian-dev-toolkit": "^16.2.0",
-    "@mnaoumov/typescript-dev-toolkit": "^15.2.0",
+    "@mnaoumov/typescript-dev-toolkit": "^15.4.0",
     "@mnaoumov/typescript-test-toolkit": "^1.2.0",
     "@obsidian-typings/obsidian-public-latest": "^6.66.0",
     "@resvg/resvg-js": "^2.6.2",
