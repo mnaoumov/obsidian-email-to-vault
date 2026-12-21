@@ -18,6 +18,10 @@ const HTTP_STATUS_BAD_REQUEST = 400;
 export interface OAuthTokenSet {
   readonly accessToken: string;
   readonly expiresInSeconds: number;
+  /**
+   * The scopes the user granted, or `null` when the answer named none, which means the ones asked for (RFC 6749, 5.1).
+   */
+  readonly grantedScopes: null | readonly string[];
   readonly idToken: null | string;
   /**
    * A new refresh token, or `null` when the current one stays valid.
@@ -63,6 +67,25 @@ export async function checkOAuthTokenRevoked(revokeUrl: string, token: string): 
 }
 
 /**
+ * Checks whether a token carries a scope.
+ *
+ * Microsoft may name a scope of a resource other than Graph without its resource URI, so the last part of the URI counts
+ * too.
+ *
+ * @param grantedScopes - The scopes the token endpoint named, or `null` when it named none.
+ * @param scope - The scope.
+ * @returns Whether the scope was granted.
+ */
+export function isOAuthScopeGranted(grantedScopes: null | readonly string[], scope: string): boolean {
+  if (grantedScopes === null) {
+    return true;
+  }
+  const names = new Set([scope.slice(scope.lastIndexOf('/') + 1).toLowerCase(), scope.toLowerCase()]);
+  names.delete('');
+  return grantedScopes.some((grantedScope) => names.has(grantedScope.toLowerCase()));
+}
+
+/**
  * Asks the token endpoint for tokens.
  *
  * @param tokenUrl - The token endpoint.
@@ -88,9 +111,11 @@ export async function requestOAuthTokens(tokenUrl: string, formParams: Readonly<
     throw new OAuthTokenError({ errorCode: 'invalid_response', message: 'the service returned no access token.', status: response.status });
   }
   const expiresInSeconds = Number(body['expires_in']);
+  const scope = getString(body, 'scope');
   return {
     accessToken,
     expiresInSeconds: Number.isFinite(expiresInSeconds) ? expiresInSeconds : 0,
+    grantedScopes: scope === null ? null : scope.split(' ').filter(Boolean),
     idToken: getString(body, 'id_token'),
     refreshToken: getString(body, 'refresh_token')
   };

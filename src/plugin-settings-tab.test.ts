@@ -116,6 +116,7 @@ function createMockImapOAuthComponent(overrides?: Partial<ImapOAuthComponent>): 
     getConfig: vi.fn(() => null),
     getSignedInEmail: vi.fn(() => null),
     isClientMissing: vi.fn(() => false),
+    isEmailMissing: vi.fn(() => false),
     isSigningIn: false,
     setClientSecret: vi.fn(),
     signIn: vi.fn(async () => {
@@ -852,10 +853,38 @@ describe('PluginSettingsTab', () => {
       expect(names).not.toContain('OAuth client');
       expect(names.indexOf('Client ID')).toBeLessThan(names.indexOf('Client secret'));
       expect(names.indexOf('Client secret')).toBeLessThan(names.indexOf('Sign in with Google'));
-      expect(rows.filter((row) => row.name === 'Sign in with Google').map((row) => row.desc)).toEqual(['Enter the client ID and the client secret above first.']);
+      expect(names.indexOf('Client secret')).toBeLessThan(names.indexOf('Email address'));
+      expect(names.indexOf('Email address')).toBeLessThan(names.indexOf('Sign in with Google'));
+      expect(rows.filter((row) => row.name === 'Sign in with Google').map((row) => row.desc)).toEqual([
+        'Enter the client ID, the client secret, and the email address above first.'
+      ]);
       expect(setDisabledSpy).toHaveBeenCalledWith(true);
-      expect(names).not.toContain('Email address');
       expect(names).not.toContain('Email password');
+    });
+
+    it('should disable Sign in with Google until the address is typed, and show the change at once', async () => {
+      const { imapOAuthComponent, tab } = createOAuthTab(ImapSignInMethod.Google, { isEmailMissing: vi.fn(() => true) });
+      renderRows(tab);
+
+      const rows = getVisibleRows(tab);
+      expect(rows.filter((row) => row.name === 'Sign in with Google').map((row) => row.desc)).toEqual([
+        'Enter the client ID, the client secret, and the email address above first.'
+      ]);
+      expect(rows.find((row) => row.name === 'Email address')?.desc).toBe('The email address of the Google account you sign in with.');
+
+      vi.mocked(imapOAuthComponent.isEmailMissing).mockReturnValue(false);
+      await triggerChanged('emailAddress');
+
+      expect(tab.refreshDomState).toHaveBeenCalledOnce();
+      expect(getVisibleRows(tab).find((row) => row.name === 'Sign in with Google')?.desc).toContain('tick the box that gives access to your Gmail email');
+    });
+
+    it('should hide the Google address while signed in, and never ask Microsoft users for it', () => {
+      const google = createOAuthTab(ImapSignInMethod.Google, { getSignedInEmail: vi.fn(() => 'user@gmail.com') });
+      expect(getVisibleRowNames(google.tab)).not.toContain('Email address');
+
+      const microsoft = createOAuthTab(ImapSignInMethod.Microsoft);
+      expect(getVisibleRowNames(microsoft.tab)).not.toContain('Email address');
     });
 
     it('should name only the client ID as missing for a service with no client secret', () => {

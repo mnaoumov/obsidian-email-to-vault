@@ -64,7 +64,7 @@ let secrets: Map<string, string>;
 let settings: PluginSettings;
 
 function createTokens(overrides?: Partial<OAuthTokenSet>): OAuthTokenSet {
-  return { accessToken: 'access-1', expiresInSeconds: 3600, idToken: ID_TOKEN, refreshToken: 'refresh-1', ...overrides };
+  return { accessToken: 'access-1', expiresInSeconds: 3600, grantedScopes: null, idToken: ID_TOKEN, refreshToken: 'refresh-1', ...overrides };
 }
 
 function getStoredRefreshToken(): unknown {
@@ -89,6 +89,7 @@ function storeSession(refreshToken = 'refresh-1'): void {
 function useGoogle(): void {
   settings.imapSignInMethod = ImapSignInMethod.Google;
   settings.imapGoogleClientId = 'google-client';
+  settings.emailAddress = ' user@gmail.com ';
   secrets.set(SECRET_KEY, 'google-secret');
 }
 
@@ -164,6 +165,60 @@ describe('ImapOAuthComponent', () => {
       await expect(component.signIn()).resolves.toBe(true);
 
       expect(mockRequestTokens.mock.calls[0]?.[1]).toMatchObject({ client_id: 'google-client', client_secret: 'google-secret' });
+    });
+
+    it('should ask Google for the mail scope alone, and sign in as the address the user typed', async () => {
+      useGoogle();
+      mockRequestTokens.mockResolvedValueOnce(createTokens({ grantedScopes: ['https://mail.google.com/'], idToken: null }));
+
+      await expect(component.signIn()).resolves.toBe(true);
+
+      const url = new URL(String(openWindow.mock.calls[0]?.[0]));
+      expect(url.searchParams.get('scope')).toBe('https://mail.google.com/');
+      expect(component.getSignedInEmail()).toBe('user@gmail.com');
+      expect(settings.emailAddress).toBe('user@gmail.com');
+    });
+
+    it('should ask for the address before signing in with Google', async () => {
+      useGoogle();
+      settings.emailAddress = ' ';
+
+      expect(component.isEmailMissing()).toBe(true);
+      await expect(component.signIn()).resolves.toBe(false);
+
+      expect(showNotice).toHaveBeenLastCalledWith('Enter the email address of your Google account in the plugin settings before signing in.');
+      expect(openWindow).not.toHaveBeenCalled();
+    });
+
+    it('should not ask Microsoft users for the address', () => {
+      expect(component.isEmailMissing()).toBe(false);
+      settings.imapSignInMethod = ImapSignInMethod.Password;
+      expect(component.isEmailMissing()).toBe(false);
+    });
+
+    it.each([
+      ['the refresh token', 'refresh-1', createTokens({ grantedScopes: ['openid'] })],
+      ['the access token when there is no refresh token', 'access-1', createTokens({ grantedScopes: [], refreshToken: null })]
+    ])('should refuse a Google token without the mail scope, and revoke %s', async (_name, revokedToken, tokens) => {
+      useGoogle();
+      mockRequestTokens.mockResolvedValueOnce(tokens);
+
+      await expect(component.signIn()).resolves.toBe(false);
+
+      expect(checkTokenRevokedMock).toHaveBeenCalledWith('https://oauth2.googleapis.com/revoke', revokedToken);
+      expect(showNotice).toHaveBeenLastCalledWith(
+        'Could not sign in with Google: the access to your email was not granted. Sign in again, and on the Google page tick the box that gives access to your email.'
+      );
+      expect(component.getSignedInEmail()).toBeNull();
+    });
+
+    it('should refuse a Microsoft token without the IMAP scope, with nothing to revoke', async () => {
+      mockRequestTokens.mockResolvedValueOnce(createTokens({ grantedScopes: ['openid', 'email'] }));
+
+      await expect(component.signIn()).resolves.toBe(false);
+
+      expect(checkTokenRevokedMock).not.toHaveBeenCalled();
+      expect(showNotice).toHaveBeenLastCalledWith(expect.stringContaining('the access to your email was not granted'));
     });
 
     it('should do nothing for the password method', async () => {

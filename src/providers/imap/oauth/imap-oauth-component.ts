@@ -27,6 +27,7 @@ import {
 import { getOAuthProviderConfig } from './oauth-provider-config.ts';
 import {
   checkOAuthTokenRevoked,
+  isOAuthScopeGranted,
   OAuthTokenError,
   requestOAuthTokens
 } from './oauth-token-client.ts';
@@ -185,6 +186,15 @@ export class ImapOAuthComponent extends ComponentEx {
     return !!config && (!this.getClientId(config) || (config.isClientSecretRequired && !this.getClientSecret()));
   }
 
+  /**
+   * Checks whether the email address still has to be entered before signing in, for a service that does not say it.
+   *
+   * @returns Whether it is missing.
+   */
+  public isEmailMissing(): boolean {
+    return !!this.getConfig()?.isEmailEntered && !this.pluginSettingsComponent.settings.emailAddress.trim();
+  }
+
   public override onload(): void {
     super.onload();
     this.register(() => {
@@ -235,6 +245,10 @@ export class ImapOAuthComponent extends ComponentEx {
       this.pluginNoticeComponent.showNotice(
         `Enter ${config.isClientSecretRequired ? 'a client ID and a client secret' : 'a client ID'} in the plugin settings before signing in with ${config.name}.`
       );
+      return false;
+    }
+    if (this.isEmailMissing()) {
+      this.pluginNoticeComponent.showNotice(`Enter the email address of your ${config.name} account in the plugin settings before signing in.`);
       return false;
     }
 
@@ -352,6 +366,7 @@ export class ImapOAuthComponent extends ComponentEx {
   private async runSignIn(config: OAuthProviderConfig, signal: AbortSignal): Promise<void> {
     const clientId = this.getClientId(config);
     const clientParams = this.buildClientParams(config);
+    const enteredEmail = this.pluginSettingsComponent.settings.emailAddress.trim();
     const state = generateRandomToken();
     const codeVerifier = generateRandomToken();
     const codeChallenge = await computeCodeChallenge(codeVerifier);
@@ -392,7 +407,17 @@ export class ImapOAuthComponent extends ComponentEx {
     });
     signal.throwIfAborted();
 
-    const email = parseIdTokenEmail(tokens.idToken ?? '');
+    // Google lets the user clear the box of the mail scope on its consent page, and still issues a token without it.
+    if (!isOAuthScopeGranted(tokens.grantedScopes, config.requiredScope)) {
+      if (config.revokeUrl !== null) {
+        await checkOAuthTokenRevoked(config.revokeUrl, tokens.refreshToken ?? tokens.accessToken);
+      }
+      throw new Error(
+        `the access to your email was not granted. Sign in again, and on the ${config.name} page tick the box that gives access to your email.`
+      );
+    }
+
+    const email = config.isEmailEntered ? enteredEmail : parseIdTokenEmail(tokens.idToken ?? '');
     if (email === null) {
       throw new Error(`${config.name} did not say which account signed in.`);
     }

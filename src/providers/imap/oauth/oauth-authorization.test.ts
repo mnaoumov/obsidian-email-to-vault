@@ -59,7 +59,7 @@ describe('buildAuthorizeUrl', () => {
       prompt: 'consent',
       redirect_uri: 'http://127.0.0.1:1234/',
       response_type: 'code',
-      scope: 'https://mail.google.com/ openid email',
+      scope: 'https://mail.google.com/',
       state: 'state'
     });
   });
