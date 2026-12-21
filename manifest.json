@@ -1,7 +1,7 @@
 {
   "author": "mnaoumov",
   "authorUrl": "https://github.com/mnaoumov/",
-  "description": "Sends emails to your vault as notes. Create a free mailbox with one click — no backend or paid service required.",
+  "description": "Turns email into notes: send or forward mail to an address and each message lands in your vault, with its sender, recipients, body and attachments.",
   "fundingUrl": "https://www.buymeacoffee.com/mnaoumov",
   "id": "email-to-vault",
   "isDesktopOnly": false,
