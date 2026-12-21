@@ -23,6 +23,20 @@
  *
  * The sender address is whatever `SMTP_USER` is in `.env`, so it appears in the
  * From line of every frame.
+ *
+ * Two readings in frame are PINNED, so that capturing twice gives byte-identical
+ * frames and a re-capture can prove that nothing changed. Neither fakes the flow:
+ *
+ * - The To line. Each message is delivered to the disposable mailbox by its SMTP
+ *   envelope, but carries {@link DISPLAYED_RECIPIENT} as its To header, the way a
+ *   forwarded message carries the reader's own address. Mail.tm reports the
+ *   header, so the note shows a fixed, readable address instead of a throwaway
+ *   one that changes every run.
+ * - The received time. Mail.tm stamps each message with the moment its server
+ *   took it, which reaches the note's `date`, its file name and its folder.
+ *   {@link pinReceivedTimes} replaces that one field with a fixed time per
+ *   message, in arrival order, like a store screenshot's 9:41 status-bar clock.
+ *   The message itself is still the one the plugin fetched.
  */
 
 import { sleep as sleepInNode } from '@mnaoumov/typescript-lib/async';
@@ -144,6 +158,24 @@ const IMAGES_DIRECTORY = join(process.cwd(), 'images', 'screenshots');
 let mailboxAddress = '';
 
 /**
+ * The To header every message carries, so the note's To line reads the same on every run. The message still
+ * reaches the disposable {@link mailboxAddress}, through the SMTP envelope. `example.com` is reserved for
+ * documentation, so the address in the listing belongs to nobody.
+ */
+const DISPLAYED_RECIPIENT = 'you@example.com';
+
+/**
+ * The received time the first message is pinned to. A UTC instant, so the frame shows it in the device's own
+ * time zone, as the plugin would show a real one; a re-capture on the same AVD reproduces it.
+ */
+const FIRST_PINNED_RECEIVED_TIME = '2026-03-12T15:41:00.000Z';
+
+/**
+ * How far apart the pinned received times of consecutive messages are.
+ */
+const PINNED_RECEIVED_TIME_STEP_IN_MILLISECONDS = 37 * 60 * 1000;
+
+/**
  * The AVD the frames are taken on, matched by name.
  *
  * Never the first device `adb devices` lists: a physical phone is routinely plugged into the same
@@ -212,6 +244,7 @@ beforeAll(async () => {
 
   mailboxAddress = await registerMailbox();
   expect(mailboxAddress).toContain('@');
+  await pinReceivedTimes();
 });
 
 describe('mobile store screenshots', () => {
@@ -378,6 +411,10 @@ async function applyCustomTemplates(): Promise<void> {
     input: { noteTemplate: CUSTOM_TEMPLATE_NOTE_TEMPLATE, pathTemplate: CUSTOM_TEMPLATE_PATH_TEMPLATE, pluginId: PLUGIN_ID },
     vaultPath: vaultPath()
   });
+
+  // The reload built a new provider manager, which knows nothing of the pins. The pins themselves live on
+  // `window`, so the redownload gives each message the same time it had before.
+  await pinReceivedTimes();
 }
 
 /**
@@ -768,6 +805,102 @@ async function openNote(notePath: string, shouldShowTree = false): Promise<strin
 }
 
 /**
+ * Pins the received time of every message the plugin fetches, so the frames reproduce byte for byte.
+ *
+ * Mail.tm stamps `createdAt` with the moment its server accepted the message, so it differs on every run, and
+ * the plugin writes it into the note's `date`, its file name and its folder. This wraps the provider
+ * manager's two reads, in the capture vault only, and replaces that one field with a fixed time: the first
+ * message seen gets {@link FIRST_PINNED_RECEIVED_TIME}, and each later one
+ * {@link PINNED_RECEIVED_TIME_STEP_IN_MILLISECONDS} after the one before. The shots send one message at a
+ * time, so arrival order is send order. Every other field is the one Mail.tm returned.
+ *
+ * The pins are kept on `window` by message id, so a message keeps its time when the plugin is reloaded and
+ * this runs again on the new manager. Times only ever increase, which the plugin's last-processed bookmark
+ * relies on.
+ */
+async function pinReceivedTimes(): Promise<void> {
+  await evalInObsidian({
+    callback({ app, firstPinnedReceivedTime, pinnedReceivedTimeStepInMilliseconds, pluginId }) {
+      interface MessageWithTime {
+        readonly createdAt: string;
+        readonly id: string;
+      }
+
+      interface MessageReader {
+        readonly getMailTmProvider?: unknown;
+        // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Replaced below by the pinning wrapper.
+        getMessage: (messageId: string) => Promise<MessageWithTime>;
+        // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Replaced below by the pinning wrapper.
+        getMessages: () => Promise<MessageWithTime[]>;
+      }
+
+      interface ComponentWithChildren {
+        readonly _children?: readonly unknown[];
+      }
+
+      // The project's one namespace object on `window`, per `no-top-level-global`.
+      const NAMESPACE_KEY = '__emailToVault';
+      const PINS_KEY = 'capturePinnedReceivedTimes';
+
+      function findManager(component: unknown): MessageReader | null {
+        if (component === null || typeof component !== 'object') {
+          return null;
+        }
+
+        if ((component as MessageReader).getMailTmProvider !== undefined) {
+          return component as MessageReader;
+        }
+
+        for (const child of (component as ComponentWithChildren)._children ?? []) {
+          const found = findManager(child);
+          if (found) {
+            return found;
+          }
+        }
+
+        return null;
+      }
+
+      const manager = findManager(app.plugins.getPlugin(pluginId));
+      if (!manager) {
+        throw new Error('The plugin has no email provider manager to pin received times on.');
+      }
+
+      const storedNamespace: unknown = Reflect.get(window, NAMESPACE_KEY);
+      const namespace = (storedNamespace ?? {}) as Record<string, unknown>;
+      Reflect.set(window, NAMESPACE_KEY, namespace);
+      const pins = (namespace[PINS_KEY] ?? {}) as Record<string, string>;
+      namespace[PINS_KEY] = pins;
+
+      function pin<T extends MessageWithTime>(message: T): T {
+        let pinned = pins[message.id];
+        if (pinned === undefined) {
+          const index = Object.keys(pins).length;
+          pinned = new Date(Date.parse(firstPinnedReceivedTime) + index * pinnedReceivedTimeStepInMilliseconds).toISOString();
+          pins[message.id] = pinned;
+        }
+
+        return { ...message, createdAt: pinned };
+      }
+
+      const originalGetMessage = manager.getMessage.bind(manager);
+      const originalGetMessages = manager.getMessages.bind(manager);
+      manager.getMessage = async (messageId: string): Promise<MessageWithTime> => pin(await originalGetMessage(messageId));
+      manager.getMessages = async (): Promise<MessageWithTime[]> => {
+        const messages = await originalGetMessages();
+        return messages.map((message) => pin(message));
+      };
+    },
+    input: {
+      firstPinnedReceivedTime: FIRST_PINNED_RECEIVED_TIME,
+      pinnedReceivedTimeStepInMilliseconds: PINNED_RECEIVED_TIME_STEP_IN_MILLISECONDS,
+      pluginId: PLUGIN_ID
+    },
+    vaultPath: vaultPath()
+  });
+}
+
+/**
  * Reads the SMTP settings the plugin's own live integration suite uses.
  *
  * @returns The `.env` values, keyed by name.
@@ -1006,12 +1139,16 @@ async function sendEmail(params: SendEmailParams): Promise<void> {
     ? [{ content: Buffer.from(await buildInvoiceImage()), filename: params.attachmentFileName }]
     : [];
 
+  const from = environment['SMTP_USER'] ?? '';
+
   await transport.sendMail({
     attachments,
-    from: environment['SMTP_USER'] ?? '',
+    // Delivered to the disposable mailbox, addressed in the header to the fixed recipient the frames show.
+    envelope: { from, to: mailboxAddress },
+    from,
     subject: params.subject,
     text: params.text,
-    to: mailboxAddress
+    to: DISPLAYED_RECIPIENT
   });
 }
 
