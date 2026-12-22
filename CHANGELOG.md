@@ -35,8 +35,8 @@ This release has 2 fixes and 10 documentation changes. 15 maintenance commits (t
 
 ### Fixed
 
-- \[BUG\] CustomStackTraceError / Command failed when checking an empty mailbox (#11)
-- \[BUG\] "The email address domain is not a valid Mail.tm domain" (#10)
+- \[BUG\] CustomStackTraceError / Command failed when checking an empty mailbox ([#11](https://github.com/mnaoumov/obsidian-email-to-vault/issues/11))
+- \[BUG\] "The email address domain is not a valid Mail.tm domain" ([#10](https://github.com/mnaoumov/obsidian-email-to-vault/issues/10))
 
 ### Documentation
 
@@ -184,7 +184,7 @@ This release has 1 new feature. 1 maintenance commit (tests, build, CI, refactor
 
 ### New
 
-- \[FR\] feat: add options to strip special characters that break link functionality (#5)
+- \[FR\] feat: add options to strip special characters that break link functionality ([#5](https://github.com/mnaoumov/obsidian-email-to-vault/issues/5))
 
 ## 2.1.4
 
@@ -220,7 +220,7 @@ This release has 1 new feature. 3 maintenance commits (tests, build, CI, refacto
 
 ### New
 
-- \[FR\] Add option to settings to control the behavior of emails being flagged as "Seen" through IMAP (#6)
+- \[FR\] Add option to settings to control the behavior of emails being flagged as "Seen" through IMAP ([#6](https://github.com/mnaoumov/obsidian-email-to-vault/issues/6))
 
 ## 2.0.8
 
