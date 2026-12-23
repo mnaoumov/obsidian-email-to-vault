@@ -45,19 +45,19 @@
       "section": "overrides",
       "why": "Clears minimatch GHSA-c859-jr93-m5j4 (and GHSA-g3hv-75wg-m249): @microsoft/eslint-plugin-sdl 1.1.0, its newest release, exact-pins eslint-plugin-n 17.10.3, which depends on minimatch 9, and minimatch has no 9.x fix. eslint-plugin-n 17.24.0 is the same major and depends on no minimatch at all."
     },
-    "@mnaoumov/obsidian-lib": {
-      "section": "overrides",
-      "why": "Points the peer @mnaoumov/obsidian-dev-toolkit declares at the root obsidian-lib 14, which carries the batched LocalDataStore.entries() read (no multi-second IndexedDB success handler at start-up). obsidian-dev-toolkit 16.2.0 peer-requires obsidian-lib up to ^13.0.0, so npm refuses the tree without it. The toolkit bundles its own copy of obsidian-lib into the integration test plugin and uses no API that 14.0.0 removed (the broken-link-candidates and misplaced-attachment modules).",
-      "check": "node -e \"const fs=require('node:fs');process.stdout.write(JSON.parse(fs.readFileSync('node_modules/@mnaoumov/obsidian-dev-toolkit/package.json','utf8')).peerDependencies['@mnaoumov/obsidian-lib'])\"",
-      "expect": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0 || ^13.0.0",
-      "manualCheck": "Remove the override when obsidian-dev-toolkit peer-accepts ^14.0.0."
-    },
     "css-what": {
       "check": "node -e \"const fs=require('node:fs');for(const p of ['svgo','cheerio-select'])console.log(JSON.parse(fs.readFileSync('node_modules/'+p+'/package.json','utf8')).dependencies['css-what'])\"",
       "expect": "^7.0.0\n^6.1.0",
       "manualCheck": "Remove the override when svgo and cheerio-select both declare css-what ^8.1.0 or later. Re-run npm audit, docs:build and the integration suites.",
       "section": "overrides",
       "why": "Clears GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff (css-what <8.1.0, patched in 8.1.0). Reached only through dev tooling: astro -> svgo (and its css-select), which declare css-what ^7.0.0, and obsidian-integration-testing -> webdriverio -> cheerio -> cheerio-select (and its css-select 5), which declare css-what ^6.1.0. No direct bump gets there. 8.x is ESM-only, which the CommonJS css-select 5 loads through require(esm) on current Node. NEVER take the npm audit fix --force remedy: it downgrades astro and obsidian-integration-testing."
+    },
+    "parse5": {
+      "section": "overrides",
+      "why": "Clears GHSA-wp8c-jm64-5g84 (parse5 >=7.0.0 <8.1.1, denial of service through incorrect low-surrogate pairing, patched in 8.1.1): 8 high findings. Reached only through dev tooling: obsidian-integration-testing 19 -> webdriverio -> cheerio 1.2.0 (and its parse5-htmlparser2-tree-adapter 7 and parse5-parser-stream 7), which declare parse5 ^7. Even the newest obsidian-integration-testing reaches cheerio 1.2.0, so no direct bump gets there. 8.x is ESM-only; webdriverio loads cheerio as ESM, and cheerio.load parsed a lone-surrogate document under the override. Mirrors the same override in obsidian-table-pagination and obsidian-advanced-debug-mode.",
+      "check": "node -e \"const fs=require('node:fs');process.stdout.write(JSON.parse(fs.readFileSync('node_modules/cheerio/package.json','utf8')).dependencies.parse5)\"",
+      "expect": "^7.3.0",
+      "manualCheck": "Remove the override when cheerio declares parse5 ^8.1.1 or later, or when obsidian-integration-testing no longer reaches cheerio 1.2. Re-run npm audit and the integration suites."
     }
   }
 }

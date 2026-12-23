@@ -17,6 +17,7 @@
     "contenteditable",
     "davidvkimball",
     "dblclick",
+    "domutils",
     "dprint",
     "edgedriver",
     "esbuild",
@@ -71,6 +72,9 @@
     "urlpattern",
     "wdio",
     "юзер"
+  ],
+  "ignoreRegExpList": [
+    "/GHSA(-[0-9a-z]{4}){3}/g"
   ],
   "ignoreWords": [],
   "import": [],
