@@ -876,7 +876,7 @@ describe('PluginSettingsTab', () => {
       await triggerChanged('emailAddress');
 
       expect(tab.refreshDomState).toHaveBeenCalledOnce();
-      expect(getVisibleRows(tab).find((row) => row.name === 'Sign in with Google')?.desc).toContain('tick the box that gives access to your Gmail email');
+      expect(getVisibleRows(tab).find((row) => row.name === 'Sign in with Google')?.desc).toBe('Opens your browser. The plugin never sees your password, and you can take its access back at any time.');
     });
 
     it('should hide the Google address while signed in, and never ask Microsoft users for it', () => {

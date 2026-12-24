@@ -48,10 +48,6 @@ export interface OAuthProviderConfig {
   readonly requiredScope: string;
   readonly revokeUrl: null | string;
   readonly scopes: readonly string[];
-  /**
-   * The description of the Sign in row.
-   */
-  readonly signInDescription: string;
   readonly signOutNotice: string;
   readonly tokenUrl: string;
 }
@@ -71,8 +67,8 @@ const GOOGLE_CONFIG: OAuthProviderConfig = {
   extraAuthorizeParams: { access_type: 'offline', prompt: 'consent' },
   imapHost: 'imap.gmail.com',
   isClientSecretRequired: true,
-  // Google shows the mail scope as a box left empty when the sign-in also asks for `openid` or `email`, so the sign-in
-  // asks for the mail scope alone, and the user types the address.
+  // Google shows the mail scope as a box left empty when the sign-in also asks for `openid` or `email`. Asked for alone, it
+  // has no box: the user grants it or cancels. So the sign-in asks for the mail scope alone, and the user types the address.
   isEmailEntered: true,
   method: ImapSignInMethod.Google,
   name: 'Google',
@@ -80,7 +76,6 @@ const GOOGLE_CONFIG: OAuthProviderConfig = {
   requiredScope: 'https://mail.google.com/',
   revokeUrl: 'https://oauth2.googleapis.com/revoke',
   scopes: ['https://mail.google.com/'],
-  signInDescription: 'Opens your browser. On Google\'s page, tick the box that gives access to your Gmail email if it is not ticked: without it the sign-in fails. The plugin never sees your password, and you can take its access back at any time.',
   signOutNotice: 'Signed out of Google.',
   tokenUrl: 'https://oauth2.googleapis.com/token'
 };
@@ -102,7 +97,6 @@ const MICROSOFT_CONFIG: OAuthProviderConfig = {
   requiredScope: 'https://outlook.office.com/IMAP.AccessAsUser.All',
   revokeUrl: null,
   scopes: ['https://outlook.office.com/IMAP.AccessAsUser.All', 'offline_access', 'openid', 'email'],
-  signInDescription: 'Opens your browser. The plugin never sees your password, and you can take its access back at any time.',
   signOutNotice: 'Signed out of Microsoft on this device. To remove the app from the account too, open https://account.live.com/consent/Manage (personal account) or https://myapps.microsoft.com (work or school account).',
   tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token'
 };
