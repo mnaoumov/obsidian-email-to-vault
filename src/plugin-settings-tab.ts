@@ -323,7 +323,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     return [
       ...items,
       this.settingEx({
-        desc: config.signInDescription,
+        desc: 'Opens your browser. The plugin never sees your password, and you can take its access back at any time.',
         name: signInName,
         render: (setting) => {
           setting.addButton((button) => {

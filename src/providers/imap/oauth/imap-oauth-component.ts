@@ -407,7 +407,7 @@ export class ImapOAuthComponent extends ComponentEx {
     });
     signal.throwIfAborted();
 
-    // Google lets the user clear the box of the mail scope on its consent page, and still issues a token without it.
+    // A consent page can let the user leave a scope out, and the service still issues a token without it.
     if (!isOAuthScopeGranted(tokens.grantedScopes, config.requiredScope)) {
       if (config.revokeUrl !== null) {
         await checkOAuthTokenRevoked(config.revokeUrl, tokens.refreshToken ?? tokens.accessToken);
