@@ -58,3 +58,14 @@ Open **Settings -> Community plugins -> `Email to Vault`** to configure the plug
   - save each new email exactly as the server holds it (the raw RFC 822 message) as an `.eml` file named after the note, placed like the email's attachments, so the note can be rebuilt from it later. The note links it where `{{originalEmail}}` stands in the note template, otherwise at the top of `{{attachments}}`. Off by default, because the file keeps a second copy of the email's personal data in the vault.
 - `shouldStripHiddenElements`
   - remove hidden HTML elements (`display:none`, `visibility:hidden`, `opacity:0`, `aria-hidden`) before converting the email to markdown.
+
+## Commands and menus
+
+The last sections of the settings tab govern the plugin's commands: the `Import email files` and `Re-render email notes from original email` entries of the file menu, and every command in the Command Palette. They are stored under `__obsidianLib.commandSwitches`:
+
+- `hiddenCommandIds`
+  - the commands taken out of the context menus. Empty by default. Turn a command's switch off to take its entry out, or click **Hide all in menus** to take out both; **Reset** puts them back. A command hidden here still runs from the Command Palette and its hotkeys.
+- `hiddenPaletteCommandIds`
+  - the commands taken out of the Command Palette. Empty by default. Turn a command's switch off, or click **Hide all in palette**. A command hidden here loses its hotkeys too, until it is shown again. Its context-menu entry stays.
+- `shouldAddCommandsToSubmenu`
+  - on or off. Off by default: each entry is in the menu itself. On: the entries are in a submenu named after the plugin.
