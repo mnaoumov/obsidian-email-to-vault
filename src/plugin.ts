@@ -1,4 +1,3 @@
-import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { OpenSettingsCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-settings-command-handler';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
@@ -27,7 +26,13 @@ import { ImapOAuthComponent } from './providers/imap/oauth/imap-oauth-component.
 import { MailTmDomainManager } from './providers/mail-tm/mail-tm-domain-manager.ts';
 import { TOKENIZED_STRING_LANGUAGE } from './tokenized-string-language.ts';
 
+const GITHUB_REPO = 'mnaoumov/obsidian-email-to-vault';
+
 export class Plugin extends PluginBase {
+  protected override getGitHubRepo(): string {
+    return GITHUB_REPO;
+  }
+
   protected override async onloadImpl(): Promise<void> {
     const mailTmDomainManager = new MailTmDomainManager();
     const pluginSettingsComponent = this.addChild(
@@ -108,21 +113,24 @@ export class Plugin extends PluginBase {
     });
     this.addChild(
       new PluginSettingsTabComponent({
-        gitHubRepo: 'mnaoumov/obsidian-email-to-vault',
+        commandHandlerComponent: this.commandHandlerComponent,
+        // The plugin adds at most two entries to a context menu, so grouping them would only put them a level deeper.
+        defaultShouldAddCommandsToSubmenu: false,
+        gitHubRepo: GITHUB_REPO,
         plugin: this,
         pluginSettingsTab
       })
     );
-    this.addChild(new TemplatesLanguageComponent({ language: TOKENIZED_STRING_LANGUAGE }));
+    this.addChild(
+      new TemplatesLanguageComponent({
+        app: this.app,
+        language: TOKENIZED_STRING_LANGUAGE
+      })
+    );
     await this.commandHandlerComponent.registerCommandHandlers(() => [
       new CheckEmailsCommandHandler(emailChecker),
       new ImportEmailFilesCommandHandler(emlImporter),
       new ImportEmailFilesFromDeviceCommandHandler(emlImporter),
-      new OpenBugReportCommandHandler({
-        app: this.app,
-        gitHubRepo: 'mnaoumov/obsidian-email-to-vault',
-        pluginId: this.manifest.id
-      }),
       new OpenDemoVaultCommandHandler({
         app: this.app,
         pluginId: this.manifest.id,

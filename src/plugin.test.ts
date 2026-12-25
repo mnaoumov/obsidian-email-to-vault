@@ -9,8 +9,11 @@ import type {
 import { CommandHandlerComponent } from '@mnaoumov/obsidian-lib/command-handlers/command-handler-component';
 import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
+import { OpenDiscussionCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-discussion-command-handler';
+import { OpenFeatureRequestCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-feature-request-command-handler';
 import { OpenSettingsCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-settings-command-handler';
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
+import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { TemplatesLanguageComponent } from '@mnaoumov/obsidian-lib/components/templates-language-component';
 import { PluginDataHandler } from '@mnaoumov/obsidian-lib/data-handler';
 import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
@@ -151,6 +154,7 @@ const MockMailTmDomainManager = vi.mocked(MailTmDomainManager);
 const MockEmailProviderManager = vi.mocked(EmailProviderManagerComponent);
 const MockPluginSettingsComponent = vi.mocked(PluginSettingsComponent);
 const MockPluginSettingsTab = vi.mocked(PluginSettingsTab);
+const MockPluginSettingsTabComponent = vi.mocked(PluginSettingsTabComponent);
 const MockTemplatesLanguageComponent = vi.mocked(TemplatesLanguageComponent);
 const MockRedownloadAllEmailsCommandHandler = vi.mocked(RedownloadAllEmailsCommandHandler);
 const MockRedownloadRecentEmailsCommandHandler = vi.mocked(RedownloadRecentEmailsCommandHandler);
@@ -290,12 +294,21 @@ describe('Plugin', () => {
       });
     });
 
+    it('should offer the command switches, with the context-menu entries kept out of a submenu', async () => {
+      const plugin = new Plugin(app, manifest);
+      await plugin.onload();
+
+      const params = MockPluginSettingsTabComponent.mock.calls[0]?.[0];
+      expect(params?.commandHandlerComponent).toBeInstanceOf(CommandHandlerComponent);
+      expect(params?.defaultShouldAddCommandsToSubmenu).toBe(false);
+    });
+
     it('should create TemplatesLanguageComponent for the plugin language', async () => {
       const plugin = new Plugin(app, manifest);
       await plugin.onload();
 
       expect(MockTemplatesLanguageComponent).toHaveBeenCalledOnce();
-      expect(MockTemplatesLanguageComponent).toHaveBeenCalledWith({ language: TOKENIZED_STRING_LANGUAGE });
+      expect(MockTemplatesLanguageComponent).toHaveBeenCalledWith({ app, language: TOKENIZED_STRING_LANGUAGE });
     });
 
     it('should create CheckEmailsCommandHandler with emailChecker', async () => {
@@ -359,7 +372,6 @@ describe('Plugin', () => {
         expect.any(CheckEmailsCommandHandler),
         expect.any(ImportEmailFilesCommandHandler),
         expect.any(ImportEmailFilesFromDeviceCommandHandler),
-        expect.any(OpenBugReportCommandHandler),
         expect.any(OpenDemoVaultCommandHandler),
         expect.any(OpenSettingsCommandHandler),
         expect.any(RedownloadAllEmailsCommandHandler),
@@ -367,6 +379,18 @@ describe('Plugin', () => {
         expect.any(RerenderEmailNotesCommandHandler),
         expect.any(TestConnectionCommandHandler)
       ]);
+    });
+
+    it('should register the community commands through the base', async () => {
+      const plugin = new Plugin(app, manifest);
+      await plugin.onload();
+
+      const commandHandlers = vi.mocked(CommandHandlerComponent.prototype.registerCommandHandlers).mock.calls
+        .flatMap(([commandHandlerFactory]) => commandHandlerFactory());
+
+      expect(commandHandlers).toContainEqual(expect.any(OpenBugReportCommandHandler));
+      expect(commandHandlers).toContainEqual(expect.any(OpenFeatureRequestCommandHandler));
+      expect(commandHandlers).toContainEqual(expect.any(OpenDiscussionCommandHandler));
     });
   });
 });
