@@ -21,6 +21,8 @@ cd obsidian-email-to-vault
 npm install
 ```
 
+Then copy `.env.example` to `.env` and fill in what you need. The comment above each key says what needs it, and `git` ignores `.env`.
+
 ## Development Workflow
 
 ### Build
