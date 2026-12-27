@@ -30,6 +30,8 @@ Open **Settings -> Community plugins -> `Email to Vault`** to configure the plug
   - the mailbox folder to read, e.g. `INBOX`.
 - `imapArchiveMailbox`
   - a folder to move each email to once it has been saved as a note, e.g. `Archive`. Empty, the default, keeps emails where they are. When set, every email in `imapMailbox` is imported, read or not, and is then moved with its read state kept, rather than marked as seen. The folder must already exist and must differ from `imapMailbox`. `shouldDeleteSeenEmails` still wins over it.
+- `shouldWatchImapMailbox`
+  - keep a connection open on `imapMailbox`, so new mail is saved as soon as the server announces it, instead of at the next check. On by default. The scheduled check still runs and catches anything missed while the connection was down. See [02 IMAP mode](<./02 IMAP mode.md>).
 - **Test connection** (button)
   - logs in with the settings above and asks the server about `imapMailbox`, and about `imapArchiveMailbox` when it is set, so a wrong mailbox name is caught too. Nothing is imported. The registered Mail.tm group has the same button.
 
