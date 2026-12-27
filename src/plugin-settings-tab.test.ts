@@ -40,6 +40,7 @@ import type { MailTmProviderComponent } from './providers/mail-tm/mail-tm-provid
 
 import { PluginSettingsTab } from './plugin-settings-tab.ts';
 import { PluginSettings } from './plugin-settings.ts';
+import { EmailProviderNoAddressError } from './providers/email-provider-no-address-error.ts';
 import { EmailProviderType } from './providers/email-provider-type.ts';
 import { ImapSignInMethod } from './providers/imap/imap-sign-in-method.ts';
 import { getOAuthProviderConfig } from './providers/imap/oauth/oauth-provider-config.ts';
@@ -98,6 +99,7 @@ let passwordSetValueSpy: MockInstance<PasswordComponent['setValue']>;
 
 function createMockEmailChecker(): EmailCheckerComponent {
   return strictProxy<EmailCheckerComponent>({
+    showExpectedErrors: vi.fn(async (action: () => Promise<void>) => action()),
     testConnection: vi.fn(async () => noopAsync())
   });
 }
@@ -179,9 +181,13 @@ function createMockPluginSettingsComponent(overrides?: MockPluginSettingsCompone
   });
 }
 
-function createTab(overrides?: MockPluginSettingsComponentOverrides, mailTmProvider?: MailTmProviderComponent): PluginSettingsTab {
+function createTab(
+  overrides?: MockPluginSettingsComponentOverrides,
+  mailTmProvider?: MailTmProviderComponent,
+  emailChecker = createMockEmailChecker()
+): PluginSettingsTab {
   return new PluginSettingsTab({
-    emailChecker: createMockEmailChecker(),
+    emailChecker,
     emailProviderManager: createMockEmailProviderManager(mailTmProvider),
     imapOAuthComponent: createMockImapOAuthComponent(),
     plugin: createMockPlugin(),
@@ -340,6 +346,29 @@ describe('PluginSettingsTab', () => {
       await onClick(new MouseEvent('click'));
 
       expect(mailTmProvider.registerRandomEmailAddress).toHaveBeenCalledOnce();
+    });
+
+    it('should register through the checker that shows expected errors, and not refresh when registering fails', async () => {
+      const mailTmProvider = createMockMailTmProvider();
+      const error = new EmailProviderNoAddressError('No addresses right now');
+      vi.mocked(mailTmProvider.registerRandomEmailAddress).mockRejectedValue(error);
+      const shownErrors: unknown[] = [];
+      const emailChecker = createMockEmailChecker();
+      vi.mocked(emailChecker.showExpectedErrors).mockImplementation(async (action) => {
+        await action().catch((shownError: unknown) => {
+          shownErrors.push(shownError);
+        });
+      });
+      const tab = createTab(undefined, mailTmProvider, emailChecker);
+      renderRows(tab);
+      const refreshSpy = vi.fn();
+      tab.refresh = refreshSpy;
+
+      const onClick = ensureNonNullable(buttonOnClickSpy.mock.calls[0])[0];
+      await onClick(new MouseEvent('click'));
+
+      expect(shownErrors).toEqual([error]);
+      expect(refreshSpy).not.toHaveBeenCalled();
     });
 
     it('should refresh display after registering new email address', async () => {

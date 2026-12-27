@@ -30,6 +30,7 @@ import type { EmailProvider } from './providers/email-provider.ts';
 
 import { EmailCheckerComponent } from './email-checker.ts';
 import { EmailProviderAuthenticationError } from './providers/email-provider-authentication-error.ts';
+import { EmailProviderNoAddressError } from './providers/email-provider-no-address-error.ts';
 import { EmailProviderRateLimitError } from './providers/email-provider-rate-limit-error.ts';
 import { EmailProviderServerError } from './providers/email-provider-server-error.ts';
 import { EmailProviderType } from './providers/email-provider-type.ts';
@@ -783,6 +784,12 @@ describe('EmailChecker', () => {
       expect(mockShowNotice).toHaveBeenLastCalledWith(
         'Could not reach the Mail.tm server (net::ERR_NAME_NOT_RESOLVED). Check your internet connection and try again.'
       );
+    });
+
+    it('should show a service with no address to give out in the words of the error', async () => {
+      await createChecker(rejectWith(new EmailProviderNoAddressError('No addresses right now'))).testConnection();
+
+      expect(mockShowNotice).toHaveBeenLastCalledWith('No addresses right now');
     });
 
     it('should say the server refused for asking too often', async () => {
