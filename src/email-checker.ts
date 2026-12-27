@@ -12,6 +12,7 @@ import type { EmailProvider } from './providers/email-provider.ts';
 
 import { INITIAL_EMAIL_CHECK_STATUS } from './email-check-status.ts';
 import { EmailProviderAuthenticationError } from './providers/email-provider-authentication-error.ts';
+import { EmailProviderNoAddressError } from './providers/email-provider-no-address-error.ts';
 import { EmailProviderRateLimitError } from './providers/email-provider-rate-limit-error.ts';
 import { EmailProviderServerError } from './providers/email-provider-server-error.ts';
 import { EmailProviderType } from './providers/email-provider-type.ts';
@@ -113,6 +114,24 @@ export class EmailCheckerComponent extends ComponentEx {
       }
       this.pluginNoticeComponent.showNotice(`Redownloaded ${String(toProcess.length)} email(s)`);
     });
+  }
+
+  /**
+   * Runs an action the user started and shows each failure they can act on as a notice: refused credentials, a service
+   * with no address to give out, a rate limit, a failing server or a dropped connection. Any other error is rethrown.
+   *
+   * @param action - The action.
+   */
+  public async showExpectedErrors(action: () => Promise<void>): Promise<void> {
+    try {
+      await this.showAuthenticationErrors(action);
+    } catch (error) {
+      const notice = error instanceof EmailProviderNoAddressError ? error.message : this.getTransientFailure(error)?.notice;
+      if (notice === undefined) {
+        throw error;
+      }
+      this.pluginNoticeComponent.showNotice(notice);
+    }
   }
 
   /**
@@ -373,19 +392,6 @@ export class EmailCheckerComponent extends ComponentEx {
         throw error;
       }
       this.pluginNoticeComponent.showNotice(error.message);
-    }
-  }
-
-  // A command the user ran must say that it failed, and a transient failure is not a bug to leave in the console.
-  private async showExpectedErrors(action: () => Promise<void>): Promise<void> {
-    try {
-      await this.showAuthenticationErrors(action);
-    } catch (error) {
-      const failure = this.getTransientFailure(error);
-      if (failure === null) {
-        throw error;
-      }
-      this.pluginNoticeComponent.showNotice(failure.notice);
     }
   }
 

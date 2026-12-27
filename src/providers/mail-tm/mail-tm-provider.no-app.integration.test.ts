@@ -3,7 +3,6 @@ import dedent from 'dedent';
 import { lookup } from 'node:dns/promises';
 import { createTransport } from 'nodemailer';
 import {
-  afterAll,
   beforeAll,
   describe,
   expect,
@@ -407,7 +406,7 @@ describe('Mail.tm API', { timeout: TEST_TIMEOUT_IN_MILLISECONDS }, () => {
     const activeDomain = domainsData['hydra:member'].find((d) => d.isActive);
 
     if (!activeDomain) {
-      throw new Error('No active Mail.tm domains available for integration test');
+      throw new Error(`Mail.tm offers no active domain right now, so no test mailbox can be created. This is the service, not the plugin: read ${MAIL_TM_API_BASE_URL}/domains.`);
     }
 
     const username = generateUsername();
@@ -429,15 +428,15 @@ describe('Mail.tm API', { timeout: TEST_TIMEOUT_IN_MILLISECONDS }, () => {
     const tokenData = mailTmTokenResponseSchema.parse(tokenJson);
 
     testAccount = { address, password, token: tokenData.token };
-  });
 
-  afterAll(async () => {
-    if (testAccount.token) {
+    // Returned rather than an `afterAll`: this runs only when the setup above succeeded, so a failed setup reports its
+    // own error instead of a second one from a cleanup that has no account to delete.
+    return async (): Promise<void> => {
       await fetchMailTm(`${MAIL_TM_API_BASE_URL}/me`, {
         headers: { Authorization: `Bearer ${testAccount.token}` },
         method: 'DELETE'
       });
-    }
+    };
   });
 
   describe('GET /domains', () => {

@@ -491,10 +491,12 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
                 button
                   .setButtonText('Register new random email address')
                   .onClick(convertAsyncToSync(async () => {
-                    await mailTmProvider.registerRandomEmailAddress();
+                    await this.emailChecker.showExpectedErrors(async () => {
+                      await mailTmProvider.registerRandomEmailAddress();
 
-                    this.mailTmCredentialLock = null;
-                    this.refresh();
+                      this.mailTmCredentialLock = null;
+                      this.refresh();
+                    });
                   }));
               }
             });

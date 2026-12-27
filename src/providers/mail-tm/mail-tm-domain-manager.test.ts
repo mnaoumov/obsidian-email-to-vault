@@ -10,6 +10,7 @@ import {
   vi
 } from 'vitest';
 
+import { EmailProviderNoAddressError } from '../email-provider-no-address-error.ts';
 import { MailTmDomainManager } from './mail-tm-domain-manager.ts';
 
 vi.mock('obsidian', async (importOriginal) => {
@@ -40,14 +41,20 @@ describe('MailTmDomainManager', () => {
       expect(result).toBe('mail.tm');
     });
 
-    it('should throw when no active domains available', async () => {
+    it.each([
+      ['the domain list is empty', []],
+      ['no domain is active', [{ domain: 'mail.tm', isActive: false }]]
+    ])('should throw an error written for the user when %s', async (_name, domains) => {
       const manager = new MailTmDomainManager();
 
       mockRequestUrl.mockResolvedValueOnce(castTo<RequestUrlResponse>({
-        json: { 'hydra:member': [{ domain: 'mail.tm', isActive: false }] }
+        json: { 'hydra:member': domains }
       }));
 
-      await expect(manager.getAvailableDomain()).rejects.toThrow('No active Mail.tm domains available');
+      const error: unknown = await manager.getAvailableDomain().catch((error_: unknown) => error_);
+
+      expect(error).toBeInstanceOf(EmailProviderNoAddressError);
+      expect(error).toHaveProperty('message', expect.stringContaining('Mail.tm offers no new email addresses right now.'));
     });
   });
 });
