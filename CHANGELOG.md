@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## 2.5.0
+
+This release has 12 new features, 9 fixes and 13 documentation changes. 21 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **commands:** add feature request and discussion commands, and command switches
+- **settings:** ask for the OAuth client before the Sign in button
+- **settings:** link the update notice straight to the repository changelog
+- sign in with Microsoft without a client ID of your own
+- **imap:** sign in with Google or Microsoft
+- re-render email notes from their original email
+- **imap:** pick up new mail at once with IMAP IDLE
+- import saved .eml files as email notes
+- **imap:** move each imported email to an archive mailbox
+- add a Test connection command and settings button
+- optionally keep the original email as an .eml beside the note
+- show the last and next email check in the status bar
+
+### Fixed
+
+- **settings:** never save the defaults over settings that could not be read
+- **imap:** stop telling Google users to tick a Gmail box
+- **notices:** keep plugin notices until read, close update notice on any button
+- **manifest:** give manifest.json the README's one-line description
+- **imap:** refuse a Google sign-in that did not grant the Gmail access
+- offer the email file commands in the file menu
+- file an e-mail's attachments under its own note, with an extension
+- skip and back off a scheduled check that hits a TLS, proxy or server error
+- **mail-tm:** skip and back off a scheduled check that hits the Mail.tm rate limit
+
+### Documentation
+
+- **changelog:** link issue references
+- keep the demo-vault welcome out of the docs site
+- rewrite the README to the four-audience skeleton
+- add the import-email demo film
+- build the documentation site and record the demo film
+- **demo-vault:** say where a Google or Microsoft sign-in token is kept
+- list the newer features in the README
+- list keeping the original email among the features
+- describe the status bar item and its setting
+- refresh the See also table with newer email-to-note plugins
+- say the Open demo vault command is desktop-only
+- switch the README badge line to the plugin set
+- document the Mail.tm rate-limit handling in Known Limitations
+
 ## 2.4.1
 
 This release has 2 fixes and 4 documentation changes. 4 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

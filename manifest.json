@@ -6,6 +6,6 @@
   "id": "email-to-vault",
   "isDesktopOnly": false,
   "name": "Email to Vault",
-  "version": "2.4.1",
-  "minAppVersion": "1.14.5"
+  "version": "2.5.0",
+  "minAppVersion": "1.16.2"
 }
