@@ -67,6 +67,7 @@ Filing from the CLI or the API (`gh issue create --body`, or an AI agent filing 
 
 ## Releasing
 
+- **`.github/workflows/ci.yml` runs the gate, then `npm run docs:build`, on every push to `main` and every pull request**, so a documentation page that does not build fails there and not after a release. It calls the toolkit's `obsidian-plugin-ci.yml`.
 - **A release is cut by `.github/workflows/release.yml`**, a `workflow_dispatch` caller of `@mnaoumov/obsidian-dev-toolkit`'s `obsidian-plugin-release.yml`: `gh workflow run release.yml -f bump=<major|minor|patch|x.y.z>`, with `-f dry-run=true` to stop after the gate and the release script's dry run. It runs the gate and the desktop integration suite (`npm run test:integration:desktop`, which the toolkit runs against a downloaded Obsidian on the Linux runner) on the head of `main`, pushes the tag, publishes and attests the release, and only then fast-forwards `main`. The local entry is `npm run release`; the script was `version` until 2026-12-17, and the toolkit's release preflight refuses a `version` script.
 - **The bump answers for every commit since the last tag.** The release script refuses a `patch` when a `feat` is unreleased, so pick the bump from the whole range.
 - **The toolkit workflow pins follow the installed toolkit.** After floating `@mnaoumov/obsidian-dev-toolkit`, run `npx update-workflow-pins`, or `workflow-pin-version-mismatch` fails the gate.
