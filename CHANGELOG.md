@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 2.5.1
+
+This release has 1 fix and 1 documentation change. 3 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### Fixed
+
+- **mail-tm:** show a notice when no mailbox can be created
+
+### Documentation
+
+- add .env.example with every key of .env
+
 ## 2.5.0
 
 This release has 12 new features, 9 fixes and 13 documentation changes. 21 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
