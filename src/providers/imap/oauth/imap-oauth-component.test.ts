@@ -508,14 +508,14 @@ describe('ImapOAuthComponent', () => {
     it('should tell the failures of the token endpoint apart', async () => {
       storeSession();
       mockRequestTokens.mockRejectedValueOnce(new Error('net::ERR_INTERNET_DISCONNECTED'));
-      const networkError: unknown = await component.getCredentials().catch((error: unknown) => error);
+      const networkError: unknown = await component.getCredentials().catch((error) => error);
       expect(getTransientNetworkErrorCode(networkError)).toBe('net::ERR_INTERNET_DISCONNECTED');
 
       mockRequestTokens.mockRejectedValueOnce(new OAuthTokenError({ errorCode: 'HTTP 429', message: 'HTTP 429', status: 429 }));
       await expect(component.getCredentials()).rejects.toBeInstanceOf(EmailProviderRateLimitError);
 
       mockRequestTokens.mockRejectedValueOnce(new OAuthTokenError({ errorCode: 'HTTP 503', message: 'HTTP 503', status: 503 }));
-      const serverError: unknown = await component.getCredentials().catch((error: unknown) => error);
+      const serverError: unknown = await component.getCredentials().catch((error) => error);
       expect(serverError).toBeInstanceOf(EmailProviderServerError);
       expect(serverError).toMatchObject({ message: 'The Microsoft sign-in server failed: HTTP 503', status: 503 });
 

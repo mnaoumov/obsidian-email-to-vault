@@ -355,7 +355,7 @@ describe('PluginSettingsTab', () => {
       const shownErrors: unknown[] = [];
       const emailChecker = createMockEmailChecker();
       vi.mocked(emailChecker.showExpectedErrors).mockImplementation(async (action) => {
-        await action().catch((shownError: unknown) => {
+        await action().catch((shownError) => {
           shownErrors.push(shownError);
         });
       });

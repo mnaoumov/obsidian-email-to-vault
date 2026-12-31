@@ -193,7 +193,7 @@ describe('PluginSettingsTab Mail.tm credentials', () => {
         await waitUntil({
           message: 'Closing the settings never wrote the password secret key to data.json',
           predicate: async () => {
-            const data: unknown = await (app.plugins.getPlugin(pluginId)?.loadData() ?? null);
+            const data = await (app.plugins.getPlugin(pluginId)?.loadData() ?? null);
             return typeof data === 'object' && data !== null && 'emailPasswordSecretKey' in data && data.emailPasswordSecretKey === `${pluginId}-password`;
           }
         });

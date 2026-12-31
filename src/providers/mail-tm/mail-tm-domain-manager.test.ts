@@ -51,7 +51,7 @@ describe('MailTmDomainManager', () => {
         json: { 'hydra:member': domains }
       }));
 
-      const error: unknown = await manager.getAvailableDomain().catch((error_: unknown) => error_);
+      const error: unknown = await manager.getAvailableDomain().catch((error_) => error_);
 
       expect(error).toBeInstanceOf(EmailProviderNoAddressError);
       expect(error).toHaveProperty('message', expect.stringContaining('Mail.tm offers no new email addresses right now.'));

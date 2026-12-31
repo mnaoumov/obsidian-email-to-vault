@@ -982,7 +982,7 @@ async function registerMailbox(): Promise<string> {
         let address: string;
         try {
           const raw: unknown = JSON.parse(await app.vault.adapter.read(DATA_PATH));
-          const value: unknown = (raw as Record<string, unknown>)['emailAddress'];
+          const value = (raw as Record<string, unknown>)['emailAddress'];
           address = typeof value === 'string' ? value : '';
         } catch {
           address = '';
@@ -1059,7 +1059,7 @@ async function registerMailbox(): Promise<string> {
           .then(() => {
             context.hasSettled = true;
           })
-          .catch((error: unknown) => {
+          .catch((error) => {
             context.hasSettled = true;
             context.registrationError = error instanceof Error ? error.message : String(error);
           });
