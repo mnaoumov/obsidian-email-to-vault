@@ -22,7 +22,7 @@ The quickest route to a real email in this vault, with no account of your own:
 
 **Step 1 — get an address.** Open the plugin's settings and click **Create Mailbox**. You get a disposable address instantly — no signup.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open the plugin's settings
 ---
@@ -33,7 +33,7 @@ require('/demoSetup.ts').openPluginSettings(app);
 
 **Step 3 — fetch it.**
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Check emails
 ---

@@ -12,7 +12,7 @@ The quickest way to try `Email to Vault` is the built-in **Mail.tm** provider: a
 
 **Step 1 — pick Mail.tm.** It is the default, so this only matters if you switched to IMAP in [02 IMAP mode](<./02 IMAP mode.md>).
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Use the Mail.tm provider
 ---
@@ -23,7 +23,7 @@ Manual equivalent: open **Settings -> Community plugins -> `Email to Vault`**, a
 
 **Step 2 — register an address.** Open the settings, and in the **Mail.tm** group click **Register new random email address**. The plugin asks mail.tm for a fresh address and fills in the **Email address** field. This step needs a network connection, and it stays a click in the settings rather than a button here, because it creates a real mailbox on a third-party service.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open the plugin's settings
 ---
@@ -34,7 +34,7 @@ require('/demoSetup.ts').openPluginSettings(app);
 
 **Step 4 — fetch.** Wait for the automatic check (see [03 Email notes and commands](<./03 Email notes and commands.md>)), or fetch now:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Check emails
 ---
