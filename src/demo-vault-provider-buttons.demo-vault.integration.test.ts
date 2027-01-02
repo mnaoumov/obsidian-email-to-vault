@@ -5,7 +5,7 @@ import {
   it
 } from 'vitest';
 
-// The button suite proves each `code-button` in `01 Create a mailbox` and `02 IMAP mode` runs without an
+// The button suite proves each `codescript-toolkit-button` in `01 Create a mailbox` and `02 IMAP mode` runs without an
 // error; it cannot tell a button that does nothing from one that does what its note promises. This
 // file calls the same `demoSetup.ts` helpers those buttons call, through the same `CodeScript Toolkit`
 // `require`, and asserts the settings each one is documented to apply.

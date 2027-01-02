@@ -39,7 +39,7 @@ Once a mailbox is configured (via [01 Create a mailbox](<./01 Create a mailbox.m
 
 **Step 1 — get some mail.** Configure a mailbox and send yourself a test email. This part is genuinely yours - the plugin fetches real mail from a live service, so nothing here can stand in for it.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open the plugin's settings (where Create Mailbox lives)
 ---
@@ -48,7 +48,7 @@ require('/demoSetup.ts').openPluginSettings(app);
 
 **Step 2 — fetch.**
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Check emails
 ---
@@ -61,14 +61,14 @@ Manual equivalent: `Email to Vault: Check emails` in the Command Palette.
 
 Then change the note template and fetch again. Typing a multi-line template into a settings text area is the awkward part, so both of these are one press:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Use a short, readable note template
 ---
 await require('/demoSetup.ts').useMinimalNoteTemplate(app);
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Restore the shipped templates
 ---
